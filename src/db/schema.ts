@@ -3,7 +3,9 @@ import {
   boolean,
   check,
   index,
+  integer,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   uniqueIndex,
@@ -109,4 +111,74 @@ export const verifications = pgTable(
     ...timestamps,
   },
   (t) => [index("verifications_identifier_idx").on(t.identifier)],
+);
+
+export const POST_STATUSES = ["draft", "published", "archived"] as const;
+
+export const posts = pgTable(
+  "posts",
+  {
+    id: id(),
+    authorId: uuid("author_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    // Set once at creation (title words + random suffix) so URLs never change.
+    slug: text("slug").notNull(),
+    contentMd: text("content_md").notNull().default(""),
+    // Rendered and sanitized from content_md on every save; never user-supplied.
+    contentHtml: text("content_html").notNull().default(""),
+    excerpt: text("excerpt").notNull().default(""),
+    readingMinutes: integer("reading_minutes").notNull().default(0),
+    status: text("status", { enum: POST_STATUSES }).notNull().default("draft"),
+    publishedAt: timestamp("published_at", { withTimezone: true }),
+    ...timestamps,
+  },
+  (t) => [
+    uniqueIndex("posts_author_slug_unique").on(t.authorId, t.slug),
+    // Feed: newest published first, cursor-paginated on (published_at, id).
+    index("posts_feed_idx").on(t.status, t.publishedAt.desc(), t.id.desc()),
+    index("posts_author_idx").on(t.authorId, t.createdAt.desc()),
+    check("posts_title_length", sql`char_length(${t.title}) between 1 and 150`),
+    check(
+      "posts_slug_format",
+      sql`${t.slug} ~ '^[a-z0-9]+(-[a-z0-9]+)*$' and char_length(${t.slug}) <= 100`,
+    ),
+    check(
+      "posts_status_valid",
+      sql`${t.status} in ('draft', 'published', 'archived')`,
+    ),
+    check(
+      "posts_published_has_date",
+      sql`${t.status} <> 'published' or ${t.publishedAt} is not null`,
+    ),
+    check("posts_reading_minutes_nonneg", sql`${t.readingMinutes} >= 0`),
+  ],
+);
+
+export const tags = pgTable(
+  "tags",
+  {
+    id: id(),
+    // Lowercase alphanumeric, e.g. "javascript": the name is also the URL slug.
+    name: text("name").notNull().unique(),
+    ...timestamps,
+  },
+  (t) => [check("tags_name_format", sql`${t.name} ~ '^[a-z0-9]{1,30}$'`)],
+);
+
+export const postTags = pgTable(
+  "post_tags",
+  {
+    postId: uuid("post_id")
+      .notNull()
+      .references(() => posts.id, { onDelete: "cascade" }),
+    tagId: uuid("tag_id")
+      .notNull()
+      .references(() => tags.id, { onDelete: "cascade" }),
+  },
+  (t) => [
+    primaryKey({ columns: [t.postId, t.tagId] }),
+    index("post_tags_tag_idx").on(t.tagId),
+  ],
 );

@@ -1,11 +1,14 @@
 import { z } from "zod";
 
+/** Also used alone by drizzle-kit, which needs nothing else. */
+export const databaseUrl = z.url({ protocol: /^postgres(ql)?$/ });
+
 const envSchema = z
   .object({
     NODE_ENV: z
       .enum(["development", "test", "production"])
       .default("development"),
-    DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
+    DATABASE_URL: databaseUrl,
     BETTER_AUTH_SECRET: z.string().min(32),
     BETTER_AUTH_URL: z.url(),
     GITHUB_CLIENT_ID: z.string().min(1).optional(),
