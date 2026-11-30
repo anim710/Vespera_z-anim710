@@ -1,0 +1,150 @@
+import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
+import { z } from "zod";
+import { renderMarkdown } from "./markdown";
+import {
+  deleteOwnedPost,
+  type Executor,
+  findOwnedPost,
+  findPublishedByAuthorAndSlug,
+  findTagNames,
+  insertPost,
+  listPostsByAuthor,
+  type PostRow,
+  replacePostTags,
+  updateOwnedPost,
+} from "./repository";
+import { type PostInput, postIdSchema, postInputSchema } from "./schemas";
+import { generatePostSlug } from "./slug";
+
+export type PostErrorCode = "NOT_FOUND" | "INVALID";
+
+export class PostError extends Error {
+  constructor(
+    readonly code: PostErrorCode,
+    message: string,
+    readonly fieldErrors: Record<string, string[] | undefined> = {},
+  ) {
+    super(message);
+    this.name = "PostError";
+  }
+}
+
+// Same answer for "doesn't exist" and "not yours", so ids can't be probed.
+const notFound = () => new PostError("NOT_FOUND", "Post not found");
+
+function parseInput(input: unknown): PostInput {
+  const result = postInputSchema.safeParse(input);
+  if (!result.success) {
+    throw new PostError(
+      "INVALID",
+      "Please fix the highlighted fields",
+      z.flattenError(result.error).fieldErrors,
+    );
+  }
+  return result.data;
+}
+
+function assertPostId(postId: string): void {
+  if (!postIdSchema.safeParse(postId).success) throw notFound();
+}
+
+async function renderFields(input: PostInput) {
+  const { html, excerpt, readingMinutes } = await renderMarkdown(
+    input.contentMd,
+  );
+  return {
+    title: input.title,
+    contentMd: input.contentMd,
+    contentHtml: html,
+    excerpt,
+    readingMinutes,
+  };
+}
+
+async function withTags(db: Executor, post: PostRow) {
+  return { ...post, tags: await findTagNames(db, post.id) };
+}
+
+export function createPostService({ db }: { db: PostgresJsDatabase }) {
+  return {
+    async createDraft(authorId: string, input: unknown) {
+      const data = parseInput(input);
+      const fields = await renderFields(data);
+      return db.transaction(async (tx) => {
+        const post = await insertPost(tx, {
+          ...fields,
+          authorId,
+          slug: generatePostSlug(data.title),
+        });
+        await replacePostTags(tx, post.id, data.tags);
+        return withTags(tx, post);
+      });
+    },
+
+    async update(authorId: string, postId: string, input: unknown) {
+      assertPostId(postId);
+      const data = parseInput(input);
+      const fields = await renderFields(data);
+      return db.transaction(async (tx) => {
+        const post = await updateOwnedPost(tx, postId, authorId, fields);
+        if (!post) throw notFound();
+        await replacePostTags(tx, post.id, data.tags);
+        return withTags(tx, post);
+      });
+    },
+
+    async publish(authorId: string, postId: string) {
+      assertPostId(postId);
+      const post = await findOwnedPost(db, postId, authorId);
+      if (!post) throw notFound();
+      if (!post.contentMd.trim()) {
+        throw new PostError("INVALID", "Write something before publishing", {
+          contentMd: ["Post is empty"],
+        });
+      }
+      const published = await updateOwnedPost(db, postId, authorId, {
+        status: "published",
+        publishedAt: post.publishedAt ?? new Date(),
+      });
+      if (!published) throw notFound();
+      return published;
+    },
+
+    async unpublish(authorId: string, postId: string) {
+      assertPostId(postId);
+      const post = await updateOwnedPost(db, postId, authorId, {
+        status: "draft",
+      });
+      if (!post) throw notFound();
+      return post;
+    },
+
+    async remove(authorId: string, postId: string) {
+      assertPostId(postId);
+      if (!(await deleteOwnedPost(db, postId, authorId))) throw notFound();
+    },
+
+    async getForEdit(authorId: string, postId: string) {
+      assertPostId(postId);
+      const post = await findOwnedPost(db, postId, authorId);
+      if (!post) throw notFound();
+      return withTags(db, post);
+    },
+
+    async getPublished(username: string, slug: string) {
+      const row = await findPublishedByAuthorAndSlug(db, username, slug);
+      if (!row) return null;
+      return {
+        ...row.post,
+        author: row.author,
+        tags: await findTagNames(db, row.post.id),
+      };
+    },
+
+    listMine(authorId: string) {
+      return listPostsByAuthor(db, authorId);
+    },
+  };
+}
+
+export type PostService = ReturnType<typeof createPostService>;

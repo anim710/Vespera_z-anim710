@@ -1,21 +1,15 @@
-import {
-  PostgreSqlContainer,
-  type StartedPostgreSqlContainer,
-} from "@testcontainers/postgresql";
 import { eq } from "drizzle-orm";
-import { drizzle, type PostgresJsDatabase } from "drizzle-orm/postgres-js";
-import { migrate } from "drizzle-orm/postgres-js/migrator";
-import postgres from "postgres";
+import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { accounts, users } from "@/db/schema";
 import type { EmailMessage } from "@/lib/email";
 import { parseEnv } from "@/lib/env";
+import { startTestDatabase, type TestDatabase } from "@/test/db";
 import { createAuth } from "./auth";
 
 const PASSWORD = "correct horse battery staple";
 
-let container: StartedPostgreSqlContainer;
-let client: postgres.Sql;
+let testDb: TestDatabase;
 let db: PostgresJsDatabase;
 let auth: ReturnType<typeof createAuth>;
 const outbox: EmailMessage[] = [];
@@ -28,13 +22,11 @@ function lastLinkTo(email: string): URL {
 }
 
 beforeAll(async () => {
-  container = await new PostgreSqlContainer("postgres:17.5-alpine").start();
-  client = postgres(container.getConnectionUri());
-  db = drizzle(client);
-  await migrate(db, { migrationsFolder: "drizzle" });
+  testDb = await startTestDatabase();
+  db = testDb.db;
   const env = parseEnv({
     NODE_ENV: "test",
-    DATABASE_URL: container.getConnectionUri(),
+    DATABASE_URL: testDb.url,
     BETTER_AUTH_SECRET: "test-secret-".padEnd(32, "x"),
     BETTER_AUTH_URL: "http://localhost:3000",
   });
@@ -48,8 +40,7 @@ beforeAll(async () => {
 }, 120_000);
 
 afterAll(async () => {
-  await client?.end();
-  await container?.stop();
+  await testDb?.stop();
 });
 
 describe("email + password auth", () => {
