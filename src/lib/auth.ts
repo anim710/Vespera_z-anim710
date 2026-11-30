@@ -5,6 +5,8 @@ import { parseEnv } from "@/lib/env";
 
 const env = parseEnv(process.env);
 
+export const githubEnabled = Boolean(env.GITHUB_CLIENT_ID);
+
 export const auth = createAuth({
   db: getDb(),
   env,
