@@ -36,6 +36,13 @@ describe("renderMarkdown", () => {
     expect(excerpt).toBe("Hello world Some code and a link.");
   });
 
+  it("keeps raw HTML and code blocks out of the excerpt and separates list items", async () => {
+    const { excerpt } = await renderMarkdown(
+      'Intro.\n\n- Better Auth\n- Drizzle\n\n```ts\nconst x = 1;\n```\n\n<img src=x onerror="alert(1)">\n\nDone.',
+    );
+    expect(excerpt).toBe("Intro. Better Auth Drizzle Done.");
+  });
+
   it("caps the excerpt at 200 characters on a word boundary", async () => {
     const { excerpt } = await renderMarkdown("word ".repeat(100));
     expect(excerpt.length).toBeLessThanOrEqual(201);

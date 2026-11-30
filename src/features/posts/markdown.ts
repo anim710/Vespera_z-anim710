@@ -1,5 +1,5 @@
 import type { Nodes, Root as HastRoot } from "hast";
-import { toString } from "mdast-util-to-string";
+import type { Nodes as MdastNodes } from "mdast";
 import rehypeSanitize from "rehype-sanitize";
 import rehypeStringify from "rehype-stringify";
 import remarkGfm from "remark-gfm";
@@ -32,6 +32,28 @@ const processor = unified()
   .use(rehypeUgcLinks)
   .use(rehypeStringify);
 
+// Inline containers join their children directly; everything else is a block
+// whose children are separated by spaces (so list items don't run together).
+const INLINE_PARENTS = new Set([
+  "paragraph",
+  "heading",
+  "emphasis",
+  "strong",
+  "delete",
+  "link",
+  "linkReference",
+  "tableCell",
+]);
+
+/** Readable plain text: skips raw HTML and code blocks, keeps inline code. */
+function plainText(node: MdastNodes): string {
+  if (node.type === "html" || node.type === "code") return "";
+  if (node.type === "text" || node.type === "inlineCode") return node.value;
+  if (!("children" in node)) return "";
+  const parts = node.children.map((child) => plainText(child));
+  return INLINE_PARENTS.has(node.type) ? parts.join("") : parts.join(" ");
+}
+
 function toExcerpt(text: string): string {
   if (text.length <= EXCERPT_MAX_CHARS) return text;
   const cut = text.slice(0, EXCERPT_MAX_CHARS);
@@ -49,12 +71,7 @@ export async function renderMarkdown(
   markdown: string,
 ): Promise<RenderedMarkdown> {
   const tree = processor.parse(markdown);
-  // Join blocks with spaces; toString(tree) would glue paragraphs together.
-  const text = tree.children
-    .map((block) => toString(block))
-    .join(" ")
-    .replace(/\s+/g, " ")
-    .trim();
+  const text = plainText(tree).replace(/\s+/g, " ").trim();
   const words = text ? text.split(" ").length : 0;
 
   return {

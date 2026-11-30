@@ -128,3 +128,53 @@
     @apply font-sans;
   }
 }
+
+/* Rendered Markdown in posts and previews (Tailwind's reset strips these). */
+@layer components {
+  .post-content {
+    @apply grid gap-4 leading-7;
+  }
+  .post-content h1 {
+    @apply mt-4 text-3xl font-semibold;
+  }
+  .post-content h2 {
+    @apply mt-4 text-2xl font-semibold;
+  }
+  .post-content h3 {
+    @apply mt-2 text-xl font-semibold;
+  }
+  .post-content a {
+    @apply underline underline-offset-2;
+  }
+  .post-content ul {
+    @apply list-disc pl-6;
+  }
+  .post-content ol {
+    @apply list-decimal pl-6;
+  }
+  .post-content blockquote {
+    @apply border-l-4 pl-4 text-muted-foreground;
+  }
+  .post-content code {
+    @apply rounded bg-muted px-1 py-0.5 font-mono text-sm;
+  }
+  .post-content pre {
+    @apply overflow-x-auto rounded-lg bg-muted p-4;
+  }
+  .post-content pre code {
+    @apply bg-transparent p-0;
+  }
+  .post-content table {
+    @apply w-full border-collapse text-sm;
+  }
+  .post-content th,
+  .post-content td {
+    @apply border px-3 py-1.5 text-left;
+  }
+  .post-content img {
+    @apply max-w-full rounded-lg;
+  }
+  .post-content hr {
+    @apply my-4;
+  }
+}

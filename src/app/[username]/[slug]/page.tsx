@@ -1,0 +1,86 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { cache, Suspense } from "react";
+import { postService } from "@/lib/posts";
+
+type Props = PageProps<"/[username]/[slug]">;
+
+// One query per request, shared by generateMetadata and the page.
+const getPost = cache((username: string, slug: string) =>
+  postService.getPublished(username, slug),
+);
+
+const dateFormat = new Intl.DateTimeFormat("en", {
+  dateStyle: "long",
+  timeZone: "UTC",
+});
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { username, slug } = await params;
+  const post = await getPost(username, slug);
+  // Crawlers wait for metadata, so this gives them a real 404 status.
+  if (!post) notFound();
+  return {
+    title: post.title,
+    description: post.excerpt,
+    openGraph: {
+      type: "article",
+      title: post.title,
+      description: post.excerpt,
+      publishedTime: post.publishedAt?.toISOString(),
+      authors: [post.author.name],
+      tags: post.tags,
+    },
+  };
+}
+
+async function PostView({ params }: Pick<Props, "params">) {
+  const { username, slug } = await params;
+  const post = await getPost(username, slug);
+  if (!post) notFound();
+
+  return (
+    <article className="grid gap-6">
+      <header className="grid gap-3">
+        <h1 className="text-4xl font-semibold tracking-tight">{post.title}</h1>
+        <p className="text-sm text-muted-foreground">
+          {post.author.name} · @{post.author.username}
+          {post.publishedAt && (
+            <>
+              {" · "}
+              <time dateTime={post.publishedAt.toISOString()}>
+                {dateFormat.format(post.publishedAt)}
+              </time>
+            </>
+          )}
+          {" · "}
+          {post.readingMinutes} min read
+        </p>
+        {post.tags.length > 0 && (
+          <ul className="flex flex-wrap gap-2 text-sm" aria-label="Tags">
+            {post.tags.map((tag) => (
+              <li key={tag} className="rounded-md bg-muted px-2 py-0.5">
+                #{tag}
+              </li>
+            ))}
+          </ul>
+        )}
+      </header>
+      <div
+        className="post-content"
+        // Rendered from Markdown and sanitized (rehype-sanitize) when saved.
+        dangerouslySetInnerHTML={{ __html: post.contentHtml }}
+      />
+    </article>
+  );
+}
+
+export default function PostPage(props: Props) {
+  return (
+    <main className="mx-auto w-full max-w-3xl px-4 py-10">
+      <Suspense fallback={<p className="text-muted-foreground">Loading…</p>}>
+        <PostView params={props.params} />
+      </Suspense>
+    </main>
+  );
+}

@@ -1,8 +1,7 @@
-import { headers } from "next/headers";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { SignOutButton } from "@/features/auth/components/sign-out-button";
-import { auth } from "@/lib/auth";
+import { getSessionUser } from "@/lib/session";
 
 function HeaderShell({ children }: { children?: React.ReactNode }) {
   return (
@@ -23,13 +22,19 @@ export function SiteHeaderFallback() {
 }
 
 export async function SiteHeader() {
-  const session = await auth.api.getSession({ headers: await headers() });
+  const user = await getSessionUser();
   return (
     <HeaderShell>
-      {session ? (
+      {user ? (
         <>
+          <Button asChild size="sm">
+            <Link href="/new">Write</Link>
+          </Button>
+          <Button asChild variant="ghost" size="sm">
+            <Link href="/dashboard">Your posts</Link>
+          </Button>
           <span className="text-sm text-muted-foreground">
-            @{session.user.username}
+            @{user.username}
           </span>
           <SignOutButton />
         </>
