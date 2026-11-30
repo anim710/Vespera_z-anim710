@@ -11,9 +11,10 @@
     "prepare": "husky",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test": "vitest run",
+    "test": "vitest run --exclude **/*.int.test.ts",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "drizzle-kit migrate"
+    "db:migrate": "drizzle-kit migrate",
+    "test:int": "vitest run int.test"
   },
   "dependencies": {
     "@node-rs/argon2": "2.2.2",
@@ -41,5 +42,8 @@
     "tailwindcss": "4.3.3",
     "typescript": "^5",
     "vitest": "5.1.2"
+  },
+  "engines": {
+    "node": ">=22.19.0"
   }
 }

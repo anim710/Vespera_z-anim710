@@ -8,25 +8,31 @@ Next.js (App Router, TypeScript strict) · Tailwind CSS + shadcn/ui · PostgreSQ
 
 ## Local setup
 
-Requires Node 22 and Docker.
+Requires Node 22.19+ and Docker.
 
 ```bash
 npm ci
-cp .env.example .env.local     # adjust if needed; validated at startup
+cp .env.example .env.local     # set BETTER_AUTH_SECRET; validated at startup
 docker compose up -d --wait    # local Postgres on :5432
+npm run db:migrate             # apply migrations
 npm run dev                    # http://localhost:3000, health at /api/health
 ```
 
+In development, verification and password-reset emails are printed to the server console.
+
 ## Scripts
 
-| Command             | What it does                            |
-| ------------------- | --------------------------------------- |
-| `npm run dev`       | Dev server                              |
-| `npm run build`     | Production build                        |
-| `npm run lint`      | ESLint                                  |
-| `npm run typecheck` | Generate route types, then `tsc`        |
-| `npm test`          | Unit tests (Vitest)                     |
-| `npm run format`    | Prettier (runs on commit via Husky too) |
+| Command               | What it does                              |
+| --------------------- | ----------------------------------------- |
+| `npm run dev`         | Dev server                                |
+| `npm run build`       | Production build                          |
+| `npm run lint`        | ESLint                                    |
+| `npm run typecheck`   | Generate route types, then `tsc`          |
+| `npm test`            | Unit tests (Vitest)                       |
+| `npm run test:int`    | Integration tests (real Postgres, Docker) |
+| `npm run db:generate` | Create a migration from schema changes    |
+| `npm run db:migrate`  | Apply migrations                          |
+| `npm run format`      | Prettier (runs on commit via Husky too)   |
 
 ## Status
 

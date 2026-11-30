@@ -1,0 +1,94 @@
+import { hash, verify } from "@node-rs/argon2";
+import { betterAuth } from "better-auth";
+import { drizzleAdapter } from "better-auth/adapters/drizzle";
+import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
+import { accounts, sessions, users, verifications } from "@/db/schema";
+import type { SendEmail } from "@/lib/email";
+import type { Env } from "@/lib/env";
+import { uuidv7 } from "@/lib/id";
+import { generateUsername } from "./username";
+
+type AuthDeps = { db: PostgresJsDatabase; env: Env; sendEmail: SendEmail };
+
+export function createAuth({ db, env, sendEmail }: AuthDeps) {
+  const github =
+    env.GITHUB_CLIENT_ID && env.GITHUB_CLIENT_SECRET
+      ? {
+          github: {
+            clientId: env.GITHUB_CLIENT_ID,
+            clientSecret: env.GITHUB_CLIENT_SECRET,
+          },
+        }
+      : {};
+
+  return betterAuth({
+    secret: env.BETTER_AUTH_SECRET,
+    baseURL: env.BETTER_AUTH_URL,
+    database: drizzleAdapter(db, {
+      provider: "pg",
+      schema: {
+        user: users,
+        session: sessions,
+        account: accounts,
+        verification: verifications,
+      },
+    }),
+    advanced: { database: { generateId: () => uuidv7() } },
+    emailAndPassword: {
+      enabled: true,
+      requireEmailVerification: true,
+      password: {
+        hash: (password) => hash(password),
+        verify: ({ hash: stored, password }) => verify(stored, password),
+      },
+      sendResetPassword: ({ user, url }) =>
+        sendEmail({
+          to: user.email,
+          subject: "Reset your Vespara password",
+          text: `Reset your password: ${url}`,
+        }),
+    },
+    emailVerification: {
+      sendOnSignUp: true,
+      autoSignInAfterVerification: true,
+      sendVerificationEmail: ({ user, url }) =>
+        sendEmail({
+          to: user.email,
+          subject: "Verify your Vespara email",
+          text: `Confirm your email address: ${url}`,
+        }),
+    },
+    socialProviders: github,
+    account: { encryptOAuthTokens: true },
+    user: {
+      // input: false — only the server sets these, never the sign-up request.
+      additionalFields: {
+        username: { type: "string", required: false, input: false },
+        role: {
+          type: "string",
+          required: false,
+          input: false,
+          defaultValue: "author",
+        },
+        status: {
+          type: "string",
+          required: false,
+          input: false,
+          defaultValue: "active",
+        },
+      },
+    },
+    databaseHooks: {
+      user: {
+        create: {
+          before: async (user) => ({
+            data: {
+              ...user,
+              username: generateUsername(user.name, user.email),
+            },
+          }),
+        },
+      },
+    },
+  });
+}

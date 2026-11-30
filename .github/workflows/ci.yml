@@ -27,5 +27,10 @@ jobs:
       - run: npm run format:check
       - run: npm run typecheck
       - run: npm test
+      - run: npm run test:int # Testcontainers uses the runner's Docker
       - run: npm audit --audit-level=high
       - run: npm run build
+        env: # placeholders: the build validates config but never connects
+          DATABASE_URL: postgres://ci:ci@localhost:5432/ci
+          BETTER_AUTH_SECRET: ci-build-placeholder-not-a-real-secret
+          BETTER_AUTH_URL: http://localhost:3000
