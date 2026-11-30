@@ -1,0 +1,51 @@
+import { describe, expect, it } from "vitest";
+import { renderMarkdown } from "./markdown";
+
+describe("renderMarkdown", () => {
+  it("renders headings, GFM tables and fenced code with a language class", async () => {
+    const { html } = await renderMarkdown(
+      "# Title\n\n| a | b |\n| - | - |\n| 1 | 2 |\n\n```ts\nconst x = 1;\n```",
+    );
+    expect(html).toContain("<h1>Title</h1>");
+    expect(html).toContain("<table>");
+    expect(html).toContain('<code class="language-ts">');
+  });
+
+  it.each([
+    ["raw script tag", "<script>alert(1)</script>"],
+    ["event handler", '<img src="x" onerror="alert(1)">'],
+    ["javascript: link", "[click](javascript:alert(1))"],
+    ["iframe", '<iframe src="https://evil.example"></iframe>'],
+    ["style injection", '<p style="position:fixed">x</p>'],
+  ])("strips XSS vector: %s", async (_, input) => {
+    const { html } = await renderMarkdown(input);
+    expect(html).not.toMatch(/<script|onerror|javascript:|<iframe|style=/i);
+  });
+
+  it("marks links as user-generated so spam links pass no SEO value", async () => {
+    const { html } = await renderMarkdown("[site](https://example.com)");
+    expect(html).toContain(
+      '<a href="https://example.com" rel="nofollow ugc noopener">site</a>',
+    );
+  });
+
+  it("builds a plain-text excerpt without Markdown syntax", async () => {
+    const { excerpt } = await renderMarkdown(
+      "# Hello **world**\n\nSome `code` and a [link](https://x.y).",
+    );
+    expect(excerpt).toBe("Hello world Some code and a link.");
+  });
+
+  it("caps the excerpt at 200 characters on a word boundary", async () => {
+    const { excerpt } = await renderMarkdown("word ".repeat(100));
+    expect(excerpt.length).toBeLessThanOrEqual(201);
+    expect(excerpt.endsWith("…")).toBe(true);
+    expect(excerpt).not.toMatch(/wor…$/);
+  });
+
+  it("estimates reading time at ~200 words per minute, minimum 1 for any text", async () => {
+    expect((await renderMarkdown("")).readingMinutes).toBe(0);
+    expect((await renderMarkdown("one")).readingMinutes).toBe(1);
+    expect((await renderMarkdown("w ".repeat(450))).readingMinutes).toBe(3);
+  });
+});

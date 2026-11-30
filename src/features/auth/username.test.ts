@@ -17,6 +17,12 @@ describe("generateUsername", () => {
     );
   });
 
+  it("transliterates accented letters instead of splitting them", () => {
+    expect(generateUsername("José Müller", "j@x.co")).toMatch(
+      /^jose_muller_[0-9a-f]{6}$/,
+    );
+  });
+
   it("uses 'user' when neither name nor email gives a usable base", () => {
     expect(generateUsername("!!!", "...@example.com")).toMatch(
       /^user_[0-9a-f]{6}$/,

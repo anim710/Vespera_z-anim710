@@ -4,6 +4,7 @@ const MAX_BASE_LENGTH = 32 - 1 - SUFFIX_BYTES * 2; // DB limit minus "_" and suf
 function slugify(input: string): string {
   return input
     .normalize("NFKD")
+    .replace(/\p{M}/gu, "") // drop accents split off by NFKD: "é" -> "e"
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "_")
     .replace(/^_+|_+$/g, "")
