@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+  type AnyPgColumn,
   bigint,
   boolean,
   check,
@@ -216,3 +217,35 @@ export const rateLimits = pgTable("rate_limits", {
   // Unix epoch milliseconds, as Better Auth stores it.
   lastRequest: bigint("last_request", { mode: "number" }).notNull(),
 });
+
+export const comments = pgTable(
+  "comments",
+  {
+    id: id(),
+    postId: uuid("post_id")
+      .notNull()
+      .references(() => posts.id, { onDelete: "cascade" }),
+    authorId: uuid("author_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    // Replies point at their parent; deleting a parent row (with its post) cascades.
+    parentId: uuid("parent_id").references((): AnyPgColumn => comments.id, {
+      onDelete: "cascade",
+    }),
+    body: text("body").notNull(),
+    // Soft delete: a removed comment with replies still holds its place in the thread.
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
+    ...timestamps,
+  },
+  (t) => [
+    index("comments_post_idx").on(t.postId, t.createdAt),
+    check(
+      "comments_body_length",
+      sql`${t.deletedAt} is not null or char_length(${t.body}) between 1 and 5000`,
+    ),
+    check(
+      "comments_not_own_parent",
+      sql`${t.parentId} is null or ${t.parentId} <> ${t.id}`,
+    ),
+  ],
+);
