@@ -50,6 +50,9 @@ export async function SiteHeader() {
             <Link href="/dashboard">Your posts</Link>
           </Button>
           <Button asChild variant="ghost" size="sm">
+            <Link href="/reading-list">Reading list</Link>
+          </Button>
+          <Button asChild variant="ghost" size="sm">
             <Link href="/settings">Settings</Link>
           </Button>
           {user.role === "admin" && (

@@ -150,3 +150,31 @@ test("readers comment, reply, and deleting keeps the thread intact", async ({
     page.getByRole("heading", { name: /Comments \(1\)/ }),
   ).toBeVisible();
 });
+
+test("readers react to a post and save it to their reading list", async ({
+  page,
+  request,
+}) => {
+  const reader = await createVerifiedUser(request, "reactor");
+  await signIn(page, reader.email);
+  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+
+  const title = `Likeable ${Date.now()}`;
+  await page.goto("/new");
+  await page.getByLabel("Title").fill(title);
+  await page.getByLabel("Content (Markdown)").fill("Please react.");
+  await page.getByRole("button", { name: "Publish" }).click();
+
+  const like = page.getByRole("button", { name: /^Like: / });
+  await expect(like).toHaveAttribute("aria-label", "Like: 0");
+  await like.click();
+  await expect(like).toHaveAttribute("aria-label", "Like: 1");
+  await expect(like).toHaveAttribute("aria-pressed", "true");
+  await like.click();
+  await expect(like).toHaveAttribute("aria-label", "Like: 0");
+
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByRole("button", { name: "Saved" })).toBeVisible();
+  await page.getByRole("link", { name: "Reading list" }).click();
+  await expect(page.getByRole("link", { name: title })).toBeVisible();
+});

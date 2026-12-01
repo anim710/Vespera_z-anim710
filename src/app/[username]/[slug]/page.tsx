@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cache, Suspense } from "react";
 import { CommentSection } from "@/features/comments/components/comment-section";
+import { EngagementBar } from "@/features/engagement/components/engagement-bar";
 import { formatDate } from "@/lib/format";
 import { postService } from "@/lib/posts";
 import { siteUrl } from "@/lib/site";
@@ -100,6 +101,9 @@ async function PostView({ params }: Pick<Props, "params">) {
         // Rendered from Markdown and sanitized (rehype-sanitize) when saved.
         dangerouslySetInnerHTML={{ __html: post.contentHtml }}
       />
+      <Suspense fallback={null}>
+        <EngagementBar postId={post.id} />
+      </Suspense>
       <Suspense
         fallback={<p className="text-muted-foreground">Loading comments…</p>}
       >
