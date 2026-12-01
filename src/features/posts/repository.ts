@@ -269,7 +269,20 @@ export async function searchTags(db: Executor, prefix: string, limit: number) {
   const rows = await db
     .select({ name: tags.name })
     .from(tags)
-    .where(like(tags.name, `${escapeLike(prefix)}%`))
+    .where(
+      and(
+        like(tags.name, `${escapeLike(prefix)}%`),
+        // Tags are created on draft save; only reveal ones on a published post.
+        inArray(
+          tags.id,
+          db
+            .select({ id: postTags.tagId })
+            .from(postTags)
+            .innerJoin(posts, eq(posts.id, postTags.postId))
+            .where(eq(posts.status, "published")),
+        ),
+      ),
+    )
     .orderBy(asc(tags.name))
     .limit(limit);
   return rows.map((r) => r.name);

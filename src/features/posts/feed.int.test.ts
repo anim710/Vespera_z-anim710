@@ -179,3 +179,14 @@ describe("search", () => {
     });
   });
 });
+
+describe("search privacy", () => {
+  it("never reveals tags that exist only on drafts", async () => {
+    await service.createDraft(ann.id, {
+      title: "Unannounced",
+      contentMd: "x",
+      tags: ["secretproject"],
+    });
+    expect((await service.search("secret")).tags).toEqual([]);
+  });
+});
