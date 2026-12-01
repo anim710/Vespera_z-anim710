@@ -338,3 +338,51 @@ describe("series and revisions", () => {
     expect(restored.seriesId).toBe(post.seriesId);
   });
 });
+
+describe("images", () => {
+  let images: ReturnType<typeof createPostService>;
+  beforeAll(() => {
+    images = createPostService({ db: testDb.db, cloudName: "demo" });
+  });
+
+  it("sets, keeps and removes a cover from the author's own folder only", async () => {
+    const own = `vespara/posts/${ann.id}/cover1`;
+    const post = await images.createDraft(ann.id, {
+      ...validInput,
+      coverImageId: own,
+    });
+    expect((await images.getForEdit(ann.id, post.id)).coverUrl).toBe(
+      `https://res.cloudinary.com/demo/image/upload/c_fill,g_auto,w_1200,h_630,f_auto,q_auto/${own}`,
+    );
+
+    // Absent leaves the cover alone (e.g. restoring a revision).
+    await images.update(ann.id, post.id, { ...validInput, title: "Edited" });
+    expect((await images.getForEdit(ann.id, post.id)).coverImageId).toBe(own);
+
+    for (const stolen of [
+      `vespara/posts/${bob.id}/theirs`,
+      `vespara/avatars/${ann.id}/face`,
+      "https://evil.example/x.png",
+    ]) {
+      await expectPostError(
+        images.update(ann.id, post.id, { ...validInput, coverImageId: stolen }),
+        "INVALID",
+      );
+    }
+
+    await images.update(ann.id, post.id, { ...validInput, coverImageId: "" });
+    const removed = await images.getForEdit(ann.id, post.id);
+    expect(removed.coverImageId).toBeNull();
+    expect(removed.coverUrl).toBeNull();
+  });
+
+  it("keeps in-post images from our cloud and drops outside ones", async () => {
+    const ours = `https://res.cloudinary.com/demo/image/upload/c_limit,w_1600,f_auto,q_auto/vespara/posts/${ann.id}/a`;
+    const post = await images.createDraft(ann.id, {
+      ...validInput,
+      contentMd: `![ours](${ours})\n\n![pixel](https://tracker.example/p.gif)`,
+    });
+    expect(post.contentHtml).toContain(ours);
+    expect(post.contentHtml).not.toContain("tracker.example");
+  });
+});

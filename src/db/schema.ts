@@ -152,6 +152,8 @@ export const posts = pgTable(
     seriesId: uuid("series_id").references((): AnyPgColumn => series.id, {
       onDelete: "set null",
     }),
+    // Cloudinary public id inside the author's own posts folder (checked on save).
+    coverImageId: text("cover_image_id"),
     // Maintained by Postgres from title + body; title matches rank higher.
     searchVector: tsvector("search_vector").generatedAlwaysAs(
       sql`setweight(to_tsvector('english', coalesce(title, '')), 'A') || setweight(to_tsvector('english', coalesce(content_md, '')), 'B')`,

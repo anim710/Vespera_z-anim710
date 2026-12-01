@@ -22,15 +22,39 @@ function rehypeUgcLinks() {
   return (tree: HastRoot) => addUgcRel(tree);
 }
 
+function keepOwnImages(node: Nodes, prefix: string | undefined): void {
+  if (!("children" in node)) return;
+  node.children = node.children.filter(
+    (child) =>
+      !(child.type === "element" && child.tagName === "img") ||
+      (prefix !== undefined &&
+        String(child.properties.src ?? "").startsWith(prefix)),
+  );
+  for (const child of node.children) {
+    if (child.type === "element" && child.tagName === "img") {
+      child.properties.loading = "lazy";
+    }
+    keepOwnImages(child, prefix);
+  }
+}
+
+/** Outside images could track readers (pixels, IP logging): only ours are kept. */
+function rehypeOwnImages(prefix: string | undefined) {
+  return (tree: HastRoot) => keepOwnImages(tree, prefix);
+}
+
 // Raw HTML in Markdown is dropped by remark-rehype (no allowDangerousHtml);
 // rehype-sanitize (GitHub's allow-list) is the second line of defence.
-const processor = unified()
-  .use(remarkParse)
-  .use(remarkGfm)
-  .use(remarkRehype)
-  .use(rehypeSanitize)
-  .use(rehypeUgcLinks)
-  .use(rehypeStringify);
+function buildProcessor(imageUrlPrefix: string | undefined) {
+  return unified()
+    .use(remarkParse)
+    .use(remarkGfm)
+    .use(remarkRehype)
+    .use(rehypeSanitize)
+    .use(rehypeUgcLinks)
+    .use(rehypeOwnImages, imageUrlPrefix)
+    .use(rehypeStringify);
+}
 
 // Inline containers join their children directly; everything else is a block
 // whose children are separated by spaces (so list items don't run together).
@@ -69,7 +93,9 @@ export type RenderedMarkdown = {
 
 export async function renderMarkdown(
   markdown: string,
+  { imageUrlPrefix }: { imageUrlPrefix?: string } = {},
 ): Promise<RenderedMarkdown> {
+  const processor = buildProcessor(imageUrlPrefix);
   const tree = processor.parse(markdown);
   const text = plainText(tree).replace(/\s+/g, " ").trim();
   const words = text ? text.split(" ").length : 0;

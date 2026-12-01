@@ -158,6 +158,9 @@
   .post-content code {
     @apply rounded bg-muted px-1 py-0.5 font-mono text-sm;
   }
+  .post-content img {
+    @apply h-auto max-w-full rounded-lg;
+  }
   .post-content pre {
     @apply overflow-x-auto rounded-lg bg-muted p-4;
   }

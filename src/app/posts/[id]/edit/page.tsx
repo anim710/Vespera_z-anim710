@@ -22,6 +22,10 @@ async function EditPost({
   });
   // Only what the editor needs reaches the browser (not search_vector, HTML, …).
   const { id: postId, title, contentMd, tags, status, seriesTitle } = post;
+  const cover =
+    post.coverImageId && post.coverUrl
+      ? { id: post.coverImageId, url: post.coverUrl }
+      : null;
   const revisions = await postService.listRevisions(user.id, postId);
   return (
     <>
@@ -33,6 +37,7 @@ async function EditPost({
           tags,
           status,
           series: seriesTitle,
+          cover,
         }}
       />
       {revisions.length > 0 && (

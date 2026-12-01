@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { after } from "next/server";
@@ -33,6 +34,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       publishedTime: post.publishedAt?.toISOString(),
       authors: [post.author.name],
       tags: post.tags,
+      ...(post.coverUrl && {
+        images: [{ url: post.coverUrl, width: 1200, height: 630 }],
+      }),
     },
   };
 }
@@ -58,6 +62,7 @@ async function PostView({ params }: Pick<Props, "params">) {
       url: `${siteUrl}/${username}`,
     },
     keywords: post.tags.join(", "),
+    ...(post.coverUrl && { image: post.coverUrl }),
     mainEntityOfPage: url,
   };
 
@@ -70,6 +75,16 @@ async function PostView({ params }: Pick<Props, "params">) {
           __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c"),
         }}
       />
+      {post.coverUrl && (
+        <Image
+          src={post.coverUrl}
+          alt=""
+          width={1200}
+          height={630}
+          fetchPriority="high"
+          className="aspect-[1200/630] w-full rounded-xl object-cover"
+        />
+      )}
       <header className="grid gap-3">
         <h1 className="text-4xl font-semibold tracking-tight">{post.title}</h1>
         <p className="text-sm text-muted-foreground">

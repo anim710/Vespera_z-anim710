@@ -5,7 +5,6 @@ import { getDb } from "@/lib/db";
 import { consumeRateLimit } from "@/lib/rate-limit";
 import { postService } from "@/lib/posts";
 import { requireUser } from "@/lib/session";
-import { renderMarkdown } from "./markdown";
 import { PostError } from "./service";
 
 export type EditorState = {
@@ -43,6 +42,7 @@ function readForm(formData: FormData) {
       contentMd: field("contentMd"),
       tags: field("tags").split(","),
       series: field("series"),
+      coverImageId: field("coverImageId"),
     },
   };
 }
@@ -122,7 +122,7 @@ export async function previewMarkdown(markdown: string): Promise<string> {
   ) {
     return `<p>${TOO_MANY}</p>`;
   }
-  return (await renderMarkdown(markdown)).html;
+  return postService.preview(markdown);
 }
 
 export async function restoreRevisionAction(formData: FormData) {

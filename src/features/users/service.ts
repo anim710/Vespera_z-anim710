@@ -8,7 +8,7 @@ import {
   updateImage,
   updateProfile,
 } from "./repository";
-import { avatarUrl, isOwnAvatarId } from "@/lib/cloudinary";
+import { imageUrl, isOwnUploadId } from "@/lib/cloudinary";
 import { profileInputSchema } from "./schemas";
 
 export type UserErrorCode = "NOT_FOUND" | "INVALID";
@@ -62,10 +62,10 @@ export function createUserService({ db }: { db: PostgresJsDatabase }) {
 
     /** Only an upload in the user's own folder; the URL is built here, never taken from the client. */
     async setAvatar(userId: string, publicId: string, cloudName: string) {
-      if (!isOwnAvatarId(publicId, userId)) {
+      if (!isOwnUploadId("avatars", publicId, userId)) {
         throw new UserError("INVALID", "That image can't be used");
       }
-      await updateImage(db, userId, avatarUrl(cloudName, publicId));
+      await updateImage(db, userId, imageUrl(cloudName, publicId, "avatar"));
     },
 
     /** Hard delete (user decision): posts go with the account. */

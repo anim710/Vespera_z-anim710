@@ -1,18 +1,21 @@
 "use client";
 
-import { useActionState, useState, useTransition } from "react";
+import Image from "next/image";
+import { useActionState, useRef, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { type EditorState, previewMarkdown, submitPost } from "../actions";
 import { MAX_TAGS } from "../schemas";
+import { ImageUploadButton } from "./image-upload-button";
 
 export type EditablePost = {
   id: string;
   title: string;
   contentMd: string;
   series: string;
+  cover: { id: string; url: string } | null;
   tags: string[];
   status: "draft" | "published" | "archived";
 };
@@ -33,6 +36,8 @@ export function PostEditor({ post }: { post?: EditablePost }) {
   const [tags, setTags] = useState(post?.tags.join(", ") ?? "");
   const [seriesName, setSeriesName] = useState(post?.series ?? "");
   const [content, setContent] = useState(post?.contentMd ?? "");
+  const [cover, setCover] = useState(post?.cover ?? null);
+  const contentRef = useRef<HTMLTextAreaElement>(null);
   const [scheduleLocal, setScheduleLocal] = useState("");
   const [tab, setTab] = useState<"write" | "preview">("write");
   const [previewHtml, setPreviewHtml] = useState("");
@@ -45,6 +50,15 @@ export function PostEditor({ post }: { post?: EditablePost }) {
   function showPreview() {
     setTab("preview");
     startPreview(async () => setPreviewHtml(await previewMarkdown(content)));
+  }
+
+  /** Puts the image's Markdown where the cursor is (or at the end). */
+  function insertImage(url: string) {
+    const at = contentRef.current?.selectionStart ?? content.length;
+    const snippet = `
+![Describe the image](${url})
+`;
+    setContent(content.slice(0, at) + snippet + content.slice(at));
   }
 
   const isPublished = post?.status === "published";
@@ -65,6 +79,38 @@ export function PostEditor({ post }: { post?: EditablePost }) {
           className="text-lg"
         />
         <FieldError messages={state.fieldErrors?.title} />
+      </div>
+
+      <div className="grid gap-2">
+        <span className="text-sm font-medium">Cover image (optional)</span>
+        {/* "" removes the cover on save. */}
+        <input type="hidden" name="coverImageId" value={cover?.id ?? ""} />
+        {cover && (
+          <Image
+            src={cover.url}
+            alt="Cover preview"
+            width={1200}
+            height={630}
+            className="aspect-[1200/630] w-full rounded-lg border object-cover"
+          />
+        )}
+        <div className="flex flex-wrap items-start gap-2">
+          <ImageUploadButton
+            label={cover ? "Change cover" : "Add cover"}
+            onUploaded={({ publicId, url }) => setCover({ id: publicId, url })}
+          />
+          {cover && (
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              onClick={() => setCover(null)}
+            >
+              Remove cover
+            </Button>
+          )}
+        </div>
+        <FieldError messages={state.fieldErrors?.coverImageId} />
       </div>
 
       <div className="grid gap-1.5">
@@ -95,31 +141,38 @@ export function PostEditor({ post }: { post?: EditablePost }) {
       <div className="grid gap-1.5">
         <div className="flex items-center justify-between">
           <Label htmlFor="contentMd">Content (Markdown)</Label>
-          <div className="flex gap-1" role="tablist" aria-label="Editor mode">
-            <Button
-              type="button"
-              size="sm"
-              role="tab"
-              aria-selected={tab === "write"}
-              variant={tab === "write" ? "secondary" : "ghost"}
-              onClick={() => setTab("write")}
-            >
-              Write
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              role="tab"
-              aria-selected={tab === "preview"}
-              variant={tab === "preview" ? "secondary" : "ghost"}
-              onClick={showPreview}
-            >
-              Preview
-            </Button>
+          <div className="flex items-center gap-1">
+            <ImageUploadButton
+              label="Insert image"
+              onUploaded={({ url }) => insertImage(url)}
+            />
+            <div className="flex gap-1" role="tablist" aria-label="Editor mode">
+              <Button
+                type="button"
+                size="sm"
+                role="tab"
+                aria-selected={tab === "write"}
+                variant={tab === "write" ? "secondary" : "ghost"}
+                onClick={() => setTab("write")}
+              >
+                Write
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                role="tab"
+                aria-selected={tab === "preview"}
+                variant={tab === "preview" ? "secondary" : "ghost"}
+                onClick={showPreview}
+              >
+                Preview
+              </Button>
+            </div>
           </div>
         </div>
         {/* Kept mounted while previewing so its value is always submitted. */}
         <Textarea
+          ref={contentRef}
           id="contentMd"
           name="contentMd"
           value={content}

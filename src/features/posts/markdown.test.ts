@@ -29,6 +29,23 @@ describe("renderMarkdown", () => {
     );
   });
 
+  it("keeps only images hosted on our own Cloudinary, lazily loaded", async () => {
+    const ours =
+      "https://res.cloudinary.com/demo/image/upload/c_limit,w_1600/x/y";
+    const { html } = await renderMarkdown(
+      `![ours](${ours}) ![pixel](https://tracker.example/p.gif) ![other](https://res.cloudinary.com/evil/image/upload/z)`,
+      { imageUrlPrefix: "https://res.cloudinary.com/demo/image/upload/" },
+    );
+    expect(html).toContain(`<img src="${ours}" alt="ours" loading="lazy">`);
+    expect(html).not.toContain("tracker.example");
+    expect(html).not.toContain("/evil/");
+  });
+
+  it("drops every image when uploads aren't configured", async () => {
+    const { html } = await renderMarkdown("![a](https://example.com/a.png)");
+    expect(html).not.toContain("<img");
+  });
+
   it("builds a plain-text excerpt without Markdown syntax", async () => {
     const { excerpt } = await renderMarkdown(
       "# Hello **world**\n\nSome `code` and a [link](https://x.y).",

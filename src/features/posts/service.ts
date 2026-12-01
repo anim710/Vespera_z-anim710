@@ -1,4 +1,5 @@
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
+import { imageUrl, imageUrlPrefix, isOwnUploadId } from "@/lib/cloudinary";
 import { z } from "zod";
 import { decodeCursor, encodeCursor } from "./cursor";
 import { renderMarkdown } from "./markdown";
@@ -86,9 +87,10 @@ function assertPostId(postId: string): void {
   if (!postIdSchema.safeParse(postId).success) throw notFound();
 }
 
-async function renderFields(input: PostInput) {
+async function renderFields(input: PostInput, cloudName?: string) {
   const { html, excerpt, readingMinutes } = await renderMarkdown(
     input.contentMd,
+    { imageUrlPrefix: cloudName && imageUrlPrefix(cloudName) },
   );
   return {
     title: input.title,
@@ -103,7 +105,31 @@ async function withTags(db: Executor, post: PostRow) {
   return { ...post, tags: await findTagNames(db, post.id) };
 }
 
-export function createPostService({ db }: { db: PostgresJsDatabase }) {
+/** Absent: leave the cover alone. "": remove it. Otherwise it must be the author's own upload. */
+function coverField(input: PostInput, authorId: string) {
+  const id = input.coverImageId;
+  if (id === undefined) return {};
+  if (id && !isOwnUploadId("posts", id, authorId)) {
+    throw new PostError("INVALID", "That cover image can't be used", {
+      coverImageId: ["Upload the cover again"],
+    });
+  }
+  return { coverImageId: id || null };
+}
+
+/** cloudName is unset when uploads aren't configured: then no images are shown. */
+export function createPostService({
+  db,
+  cloudName,
+}: {
+  db: PostgresJsDatabase;
+  cloudName?: string;
+}) {
+  const coverUrl = (post: { coverImageId: string | null }) =>
+    cloudName && post.coverImageId
+      ? imageUrl(cloudName, post.coverImageId, "cover")
+      : null;
+
   async function seriesBox(seriesId: string, currentId: string) {
     const found = await findSeriesWithLiveParts(db, seriesId);
     if (!found) return null;
@@ -120,7 +146,10 @@ export function createPostService({ db }: { db: PostgresJsDatabase }) {
   return {
     async createDraft(authorId: string, input: unknown) {
       const data = parseInput(input);
-      const fields = await renderFields(data);
+      const fields = {
+        ...(await renderFields(data, cloudName)),
+        ...coverField(data, authorId),
+      };
       return db.transaction(async (tx) => {
         const seriesId = data.series
           ? await findOrCreateSeries(tx, authorId, data.series)
@@ -139,7 +168,10 @@ export function createPostService({ db }: { db: PostgresJsDatabase }) {
     async update(authorId: string, postId: string, input: unknown) {
       assertPostId(postId);
       const data = parseInput(input);
-      const fields = await renderFields(data);
+      const fields = {
+        ...(await renderFields(data, cloudName)),
+        ...coverField(data, authorId),
+      };
       return db.transaction(async (tx) => {
         const current = await findOwnedPost(tx, postId, authorId);
         if (!current) throw notFound();
@@ -248,6 +280,7 @@ export function createPostService({ db }: { db: PostgresJsDatabase }) {
       return {
         ...(await withTags(db, post)),
         seriesTitle: seriesInfo?.title ?? "",
+        coverUrl: coverUrl(post),
       };
     },
 
@@ -257,11 +290,22 @@ export function createPostService({ db }: { db: PostgresJsDatabase }) {
       return {
         ...row.post,
         author: row.author,
+        coverUrl: coverUrl(row.post),
         tags: await findTagNames(db, row.post.id),
         series: row.post.seriesId
           ? await seriesBox(row.post.seriesId, row.post.id)
           : null,
       };
+    },
+
+    /** The same HTML a save would store, for the editor's preview tab. */
+    async preview(markdown: string) {
+      return (
+        await renderFields(
+          { title: "", contentMd: markdown, tags: [] },
+          cloudName,
+        )
+      ).contentHtml;
     },
 
     listMine(authorId: string) {

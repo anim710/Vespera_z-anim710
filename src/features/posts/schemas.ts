@@ -18,6 +18,8 @@ export const postInputSchema = z.strictObject({
     .trim()
     .max(100, "Series names are at most 100 characters")
     .optional(),
+  // Cover image public id: "" removes the cover; absent leaves it as is.
+  coverImageId: z.string().trim().max(200).optional(),
   title: z.string().trim().min(1, "Title is required").max(150),
   contentMd: z.string().max(100_000, "Post is too long"),
   tags: z

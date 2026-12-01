@@ -92,6 +92,13 @@
       "when": 1796149695479,
       "tag": "0012_post_views",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1796153554747,
+      "tag": "0013_posts_cover_image",
+      "breakpoints": true
     }
   ]
 }

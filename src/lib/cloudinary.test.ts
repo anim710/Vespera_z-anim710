@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { avatarUrl, isOwnAvatarId, signParams } from "./cloudinary";
+import { imageUrl, isOwnUploadId, signParams } from "./cloudinary";
 
 describe("signParams", () => {
   it("matches the worked example in Cloudinary's upload signature docs", () => {
@@ -22,23 +22,33 @@ describe("signParams", () => {
   });
 });
 
-describe("avatar ids and URLs", () => {
+describe("upload ids and URLs", () => {
   const userId = "01a2b3c4-0000-7000-8000-000000000000";
 
-  it("accepts only ids inside the user's own avatar folder", () => {
-    expect(isOwnAvatarId(`vespara/avatars/${userId}/abc123`, userId)).toBe(
-      true,
-    );
-    expect(isOwnAvatarId(`vespara/avatars/someone-else/abc123`, userId)).toBe(
-      false,
-    );
-    expect(isOwnAvatarId(`vespara/avatars/${userId}/../x`, userId)).toBe(false);
-    expect(isOwnAvatarId(`https://evil.example/x.png`, userId)).toBe(false);
+  it("accepts only ids inside the user's own folder for that kind", () => {
+    const own = `vespara/avatars/${userId}/abc123`;
+    expect(isOwnUploadId("avatars", own, userId)).toBe(true);
+    expect(isOwnUploadId("posts", own, userId)).toBe(false);
+    expect(
+      isOwnUploadId("posts", `vespara/posts/${userId}/abc_1-2`, userId),
+    ).toBe(true);
+    for (const bad of [
+      `vespara/avatars/someone-else/abc123`,
+      `vespara/avatars/${userId}/../x`,
+      `vespara/avatars/${userId}/a/b`,
+      `https://evil.example/x.png`,
+    ]) {
+      expect(isOwnUploadId("avatars", bad, userId)).toBe(false);
+    }
   });
 
-  it("builds a resized, re-encoded delivery URL on our cloud", () => {
-    expect(avatarUrl("demo", `vespara/avatars/${userId}/abc123`)).toBe(
-      `https://res.cloudinary.com/demo/image/upload/c_fill,g_face,w_256,h_256,f_auto,q_auto/vespara/avatars/${userId}/abc123`,
+  it("builds resized, re-encoded delivery URLs on our cloud", () => {
+    const id = `vespara/avatars/${userId}/abc123`;
+    expect(imageUrl("demo", id, "avatar")).toBe(
+      `https://res.cloudinary.com/demo/image/upload/c_fill,g_face,w_256,h_256,f_auto,q_auto/${id}`,
+    );
+    expect(imageUrl("demo", id, "cover")).toBe(
+      `https://res.cloudinary.com/demo/image/upload/c_fill,g_auto,w_1200,h_630,f_auto,q_auto/${id}`,
     );
   });
 });
