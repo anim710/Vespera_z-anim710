@@ -74,6 +74,26 @@ describe("notifications", () => {
     });
   });
 
+  it("hides the title of a post that is no longer public, except from its author", async () => {
+    const gus = await createUser("gus");
+    const hal = await createUser("hal");
+    const post = await livePost(gus.id, "Soon private");
+    const top = await commentService.create(hal.id, post.id, { body: "Q" });
+    await commentService.create(gus.id, post.id, {
+      body: "A",
+      parentId: top.id,
+    });
+    await postService.unpublish(gus.id, post.id);
+
+    const [forHal] = await service.list(hal.id);
+    expect(forHal).toMatchObject({ type: "reply", postTitle: null });
+    const [forGus] = await service.list(gus.id);
+    expect(forGus).toMatchObject({
+      type: "comment",
+      postTitle: "Soon private",
+    });
+  });
+
   it("notifies a reaction or follow once, however often it is toggled", async () => {
     const cat = await createUser("cat");
     const dan = await createUser("dan");

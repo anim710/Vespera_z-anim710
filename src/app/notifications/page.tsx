@@ -52,7 +52,7 @@ async function NotificationList() {
               {n.actorName}
             </Link>{" "}
             {VERBS[n.type]}
-            {n.postTitle && (
+            {n.postTitle ? (
               <>
                 {" "}
                 <Link
@@ -62,6 +62,8 @@ async function NotificationList() {
                   {n.postTitle}
                 </Link>
               </>
+            ) : (
+              n.type !== "follow" && " a post that's no longer available"
             )}{" "}
             <span className="text-muted-foreground">
               ·{" "}
