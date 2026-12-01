@@ -6,6 +6,7 @@ import {
   PostFeed,
   singleParam,
 } from "@/features/posts/components/post-feed";
+import { FollowButton } from "@/features/engagement/components/follow-button";
 import { formatDate } from "@/lib/format";
 import { postService } from "@/lib/posts";
 
@@ -35,7 +36,12 @@ async function AuthorPage({ params, searchParams }: Props) {
   return (
     <>
       <header className="grid gap-1">
-        <h1 className="text-2xl font-semibold">{author.name}</h1>
+        <div className="flex items-center justify-between gap-4">
+          <h1 className="text-2xl font-semibold">{author.name}</h1>
+          <Suspense fallback={null}>
+            <FollowButton kind="user" target={author.username} />
+          </Suspense>
+        </div>
         <p className="text-sm text-muted-foreground">
           @{author.username} · Joined {formatDate(author.createdAt)}
         </p>

@@ -2,6 +2,7 @@ import { and, count, desc, eq } from "drizzle-orm";
 import {
   bookmarks,
   follows,
+  postTags,
   posts,
   reactions,
   tagFollows,
@@ -124,11 +125,15 @@ export async function findActiveUserId(db: Executor, username: string) {
   return row?.id ?? null;
 }
 
+/** Only tags on a published post exist publicly; draft-only tags stay private. */
 export async function findTagId(db: Executor, name: string) {
   const [row] = await db
     .select({ id: tags.id })
     .from(tags)
-    .where(eq(tags.name, name));
+    .innerJoin(postTags, eq(postTags.tagId, tags.id))
+    .innerJoin(posts, eq(posts.id, postTags.postId))
+    .where(and(eq(tags.name, name), eq(posts.status, "published")))
+    .limit(1);
   return row?.id ?? null;
 }
 

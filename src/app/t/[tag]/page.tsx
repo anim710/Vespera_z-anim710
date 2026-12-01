@@ -6,6 +6,7 @@ import {
   PostFeed,
   singleParam,
 } from "@/features/posts/components/post-feed";
+import { FollowButton } from "@/features/engagement/components/follow-button";
 import { normalizeTag } from "@/features/posts/schemas";
 import { postService } from "@/lib/posts";
 
@@ -30,7 +31,12 @@ async function TagFeed({ params, searchParams }: Props) {
   });
   return (
     <>
-      <h1 className="text-2xl font-semibold">#{tag}</h1>
+      <div className="flex items-center justify-between gap-4">
+        <h1 className="text-2xl font-semibold">#{tag}</h1>
+        <Suspense fallback={null}>
+          <FollowButton kind="tag" target={tag} />
+        </Suspense>
+      </div>
       <PostFeed
         posts={posts}
         nextHref={nextCursor ? `/t/${tag}?cursor=${nextCursor}` : null}

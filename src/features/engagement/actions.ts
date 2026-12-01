@@ -23,7 +23,15 @@ export async function engagementAction(formData: FormData) {
     return; // Silently ignore bursts; the button simply doesn't change.
   }
   const postId = field(formData, "postId");
-  if (field(formData, "intent") === "bookmark") {
+  const intent = field(formData, "intent");
+  if (intent === "follow-user") {
+    await engagementService.toggleFollowUser(
+      user.id,
+      field(formData, "target"),
+    );
+  } else if (intent === "follow-tag") {
+    await engagementService.toggleFollowTag(user.id, field(formData, "target"));
+  } else if (intent === "bookmark") {
     await engagementService.toggleBookmark(user.id, postId);
   } else {
     await engagementService.toggleReaction(

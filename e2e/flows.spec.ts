@@ -178,3 +178,47 @@ test("readers react to a post and save it to their reading list", async ({
   await page.getByRole("link", { name: "Reading list" }).click();
   await expect(page.getByRole("link", { name: title })).toBeVisible();
 });
+
+test("following a writer fills the Following feed", async ({
+  page,
+  request,
+}) => {
+  const writer = await createVerifiedUser(request, "followee");
+  const reader = await createVerifiedUser(request, "follower");
+
+  await signIn(page, writer.email);
+  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+  const title = `Follow me ${Date.now()}`;
+  await page.goto("/new");
+  await page.getByLabel("Title").fill(title);
+  await page.getByLabel("Content (Markdown)").fill("Worth following.");
+  await page.getByRole("button", { name: "Publish" }).click();
+  await expect(
+    page.getByRole("heading", { level: 1, name: title }),
+  ).toBeVisible();
+  const profileUrl = new URL(page.url()).pathname
+    .split("/")
+    .slice(0, 2)
+    .join("/");
+  await page.getByRole("button", { name: "Sign out" }).click();
+  // Post pages also show "Sign in" prompts for comments; check the header's.
+  await expect(
+    page.getByRole("banner").getByRole("link", { name: "Sign in" }),
+  ).toBeVisible();
+
+  await signIn(page, reader.email);
+  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+  await page.goto("/?tab=following");
+  await expect(page.getByText("Nothing here yet")).toBeVisible();
+
+  await page.goto(profileUrl);
+  await page.getByRole("button", { name: "Follow" }).click();
+  await expect(page.getByRole("button", { name: "Following" })).toBeVisible();
+
+  await page.goto("/?tab=following");
+  await expect(page.getByRole("link", { name: title })).toBeVisible();
+  await page.getByRole("link", { name: "Top this week" }).click();
+  await expect(
+    page.getByRole("link", { name: "Top this week" }),
+  ).toHaveAttribute("aria-current", "page");
+});

@@ -124,3 +124,19 @@ describe("Top feed", () => {
     expect(titles).not.toContain("Old but loved");
   });
 });
+
+describe("tag privacy", () => {
+  it("does not reveal tags that exist only on drafts", async () => {
+    await posts.createDraft(ann.id, {
+      title: "Secret plans",
+      contentMd: "x",
+      tags: ["stealthlaunch"],
+    });
+    await expect(
+      engagement.toggleFollowTag(reader.id, "stealthlaunch"),
+    ).rejects.toMatchObject({ code: "NOT_FOUND" });
+    expect(await engagement.isFollowingTag(reader.id, "stealthlaunch")).toBe(
+      false,
+    );
+  });
+});
