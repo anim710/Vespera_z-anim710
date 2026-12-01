@@ -14,7 +14,8 @@
     "test": "vitest run --exclude **/*.int.test.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
-    "test:int": "vitest run int.test"
+    "test:int": "vitest run int.test",
+    "db:seed": "tsx scripts/seed.ts"
   },
   "dependencies": {
     "@node-rs/argon2": "2.2.2",
@@ -54,6 +55,7 @@
     "prettier": "3.10.1",
     "shadcn": "4.23.1",
     "tailwindcss": "4.3.3",
+    "tsx": "4.23.15",
     "typescript": "^5",
     "vitest": "5.1.2"
   },

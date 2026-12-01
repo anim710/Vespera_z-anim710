@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cache, Suspense } from "react";
+import { formatDate } from "@/lib/format";
 import { postService } from "@/lib/posts";
 
 type Props = PageProps<"/[username]/[slug]">;
@@ -9,11 +11,6 @@ type Props = PageProps<"/[username]/[slug]">;
 const getPost = cache((username: string, slug: string) =>
   postService.getPublished(username, slug),
 );
-
-const dateFormat = new Intl.DateTimeFormat("en", {
-  dateStyle: "long",
-  timeZone: "UTC",
-});
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { username, slug } = await params;
@@ -49,7 +46,7 @@ async function PostView({ params }: Pick<Props, "params">) {
             <>
               {" · "}
               <time dateTime={post.publishedAt.toISOString()}>
-                {dateFormat.format(post.publishedAt)}
+                {formatDate(post.publishedAt, "long")}
               </time>
             </>
           )}
@@ -59,8 +56,13 @@ async function PostView({ params }: Pick<Props, "params">) {
         {post.tags.length > 0 && (
           <ul className="flex flex-wrap gap-2 text-sm" aria-label="Tags">
             {post.tags.map((tag) => (
-              <li key={tag} className="rounded-md bg-muted px-2 py-0.5">
-                #{tag}
+              <li key={tag}>
+                <Link
+                  href={`/t/${tag}`}
+                  className="rounded-md bg-muted px-2 py-0.5 hover:underline"
+                >
+                  #{tag}
+                </Link>
               </li>
             ))}
           </ul>

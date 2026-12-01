@@ -1,10 +1,34 @@
-export default function Home() {
+import { Suspense } from "react";
+import {
+  FeedSkeleton,
+  PostFeed,
+  singleParam,
+} from "@/features/posts/components/post-feed";
+import { postService } from "@/lib/posts";
+
+async function LatestFeed({
+  searchParams,
+}: Pick<PageProps<"/">, "searchParams">) {
+  const { cursor } = await searchParams;
+  const { posts, nextCursor } = await postService.listFeed({
+    cursor: singleParam(cursor),
+  });
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col justify-center px-4 py-24">
-      <h1 className="text-4xl font-semibold tracking-tight">Vespara</h1>
-      <p className="mt-4 text-lg text-zinc-600 dark:text-zinc-400">
-        A community for developers and technical writers. Coming soon.
-      </p>
+    <PostFeed
+      posts={posts}
+      nextHref={nextCursor ? `/?cursor=${nextCursor}` : null}
+      empty="No posts yet. Be the first to write one!"
+    />
+  );
+}
+
+export default function Home(props: PageProps<"/">) {
+  return (
+    <main className="mx-auto grid w-full max-w-3xl gap-6 px-4 py-10">
+      <h1 className="text-2xl font-semibold">Latest posts</h1>
+      <Suspense fallback={<FeedSkeleton />}>
+        <LatestFeed searchParams={props.searchParams} />
+      </Suspense>
     </main>
   );
 }

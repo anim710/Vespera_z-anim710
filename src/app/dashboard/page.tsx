@@ -2,15 +2,11 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { Button } from "@/components/ui/button";
+import { formatDate } from "@/lib/format";
 import { postService } from "@/lib/posts";
 import { requireUser } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Your posts" };
-
-const dateFormat = new Intl.DateTimeFormat("en", {
-  dateStyle: "medium",
-  timeZone: "UTC",
-});
 
 async function PostList() {
   const user = await requireUser();
@@ -36,8 +32,8 @@ async function PostList() {
             <p className="truncate font-medium">{post.title}</p>
             <p className="text-sm text-muted-foreground">
               {post.status === "published" && post.publishedAt
-                ? `Published ${dateFormat.format(post.publishedAt)}`
-                : `Draft · edited ${dateFormat.format(post.updatedAt)}`}
+                ? `Published ${formatDate(post.publishedAt)}`
+                : `Draft · edited ${formatDate(post.updatedAt)}`}
             </p>
           </div>
           {post.status === "published" && (
