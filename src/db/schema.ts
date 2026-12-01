@@ -39,6 +39,8 @@ export const users = pgTable(
     email: text("email").notNull().unique(),
     emailVerified: boolean("email_verified").notNull().default(false),
     image: text("image"),
+    bio: text("bio"),
+    website: text("website"),
     username: text("username").notNull().unique(),
     role: text("role", { enum: USER_ROLES }).notNull().default("author"),
     status: text("status", { enum: USER_STATUSES }).notNull().default("active"),
@@ -53,6 +55,12 @@ export const users = pgTable(
       sql`${t.role} in ('reader', 'author', 'moderator', 'admin')`,
     ),
     check("users_status_valid", sql`${t.status} in ('active', 'banned')`),
+    check("users_bio_length", sql`char_length(${t.bio}) <= 300`),
+    // Only web links: blocks javascript:, data: and other schemes on profiles.
+    check(
+      "users_website_format",
+      sql`${t.website} ~ '^https?://' and char_length(${t.website}) <= 200`,
+    ),
   ],
 );
 
