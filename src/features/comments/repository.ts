@@ -1,14 +1,6 @@
 import { and, asc, eq, isNull, type SQL } from "drizzle-orm";
-import { comments, posts, users } from "@/db/schema";
+import { comments, users } from "@/db/schema";
 import type { Executor } from "@/features/posts/repository";
-
-export async function findPostStatus(db: Executor, postId: string) {
-  const [row] = await db
-    .select({ status: posts.status })
-    .from(posts)
-    .where(eq(posts.id, postId));
-  return row?.status ?? null;
-}
 
 export async function findLiveComment(db: Executor, commentId: string) {
   const [row] = await db

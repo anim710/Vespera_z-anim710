@@ -2,13 +2,13 @@ import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import { z } from "zod";
 import {
   findLiveComment,
-  findPostStatus,
   findUserRole,
   insertComment,
   listCommentRows,
   softDeleteComment,
   updateOwnComment,
 } from "./repository";
+import { isPostLive } from "@/features/posts/repository";
 import { buildCommentTree } from "./tree";
 
 export type CommentErrorCode = "NOT_FOUND" | "INVALID";
@@ -59,7 +59,7 @@ export function createCommentService({ db }: { db: PostgresJsDatabase }) {
     async create(authorId: string, postId: string, input: unknown) {
       assertId(postId);
       const data = parse(createSchema, input);
-      if ((await findPostStatus(db, postId)) !== "published") {
+      if (!(await isPostLive(db, postId))) {
         throw new CommentError("NOT_FOUND", "Post not found");
       }
       if (data.parentId) {

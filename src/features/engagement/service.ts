@@ -1,7 +1,7 @@
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import { z } from "zod";
 import { REACTION_TYPES } from "@/db/schema";
-import { findTagNamesForPosts } from "@/features/posts/repository";
+import { findTagNamesForPosts, isPostLive } from "@/features/posts/repository";
 import { normalizeTag } from "@/features/posts/schemas";
 import {
   countReactions,
@@ -11,7 +11,6 @@ import {
   isFollowingTagId,
   findOwnReactions,
   hasBookmark,
-  isPublished,
   listBookmarkedPosts,
   toggleBookmarkRow,
   toggleFollowRow,
@@ -40,7 +39,7 @@ export function createEngagementService({ db }: { db: PostgresJsDatabase }) {
   async function requirePublished(postId: string) {
     if (
       !idSchema.safeParse(postId).success ||
-      !(await isPublished(db, postId))
+      !(await isPostLive(db, postId))
     ) {
       throw new EngagementError("NOT_FOUND", "Post not found");
     }

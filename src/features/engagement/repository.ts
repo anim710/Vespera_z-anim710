@@ -9,17 +9,9 @@ import {
   tags,
   users,
 } from "@/db/schema";
-import type { Executor } from "@/features/posts/repository";
+import { type Executor, isLive } from "@/features/posts/repository";
 
 type ReactionType = (typeof reactions.$inferSelect)["type"];
-
-export async function isPublished(db: Executor, postId: string) {
-  const [row] = await db
-    .select({ status: posts.status })
-    .from(posts)
-    .where(eq(posts.id, postId));
-  return row?.status === "published";
-}
 
 /** Adds the row, or removes it if it was already there. Returns the new state. */
 export async function toggleReactionRow(
@@ -112,7 +104,7 @@ export async function listBookmarkedPosts(db: Executor, userId: string) {
     .from(bookmarks)
     .innerJoin(posts, eq(posts.id, bookmarks.postId))
     .innerJoin(users, eq(users.id, posts.authorId))
-    .where(and(eq(bookmarks.userId, userId), eq(posts.status, "published")))
+    .where(and(eq(bookmarks.userId, userId), isLive()))
     .orderBy(desc(bookmarks.createdAt))
     .limit(100);
 }
@@ -132,7 +124,7 @@ export async function findTagId(db: Executor, name: string) {
     .from(tags)
     .innerJoin(postTags, eq(postTags.tagId, tags.id))
     .innerJoin(posts, eq(posts.id, postTags.postId))
-    .where(and(eq(tags.name, name), eq(posts.status, "published")))
+    .where(and(eq(tags.name, name), isLive()))
     .limit(1);
   return row?.id ?? null;
 }

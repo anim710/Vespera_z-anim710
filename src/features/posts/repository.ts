@@ -8,6 +8,7 @@ import {
   ilike,
   inArray,
   like,
+  lte,
   or,
   type SQL,
   sql,
@@ -25,6 +26,17 @@ import {
 } from "@/db/schema";
 import { escapeLike } from "@/lib/like";
 import type { FeedCursor } from "./cursor";
+
+/**
+ * Publicly visible right now: published, and not scheduled for later.
+ * Every public query must use this, or scheduled posts leak early.
+ */
+export function isLive() {
+  return and(
+    eq(posts.status, "published"),
+    lte(posts.publishedAt, sql`now()`),
+  )!;
+}
 
 /** A database or a transaction: repositories work inside either. */
 export type Executor = Pick<
@@ -127,13 +139,7 @@ export async function findPublishedByAuthorAndSlug(
     })
     .from(posts)
     .innerJoin(users, eq(users.id, posts.authorId))
-    .where(
-      and(
-        eq(users.username, username),
-        eq(posts.slug, slug),
-        eq(posts.status, "published"),
-      ),
-    );
+    .where(and(eq(users.username, username), eq(posts.slug, slug), isLive()));
   return row;
 }
 
@@ -178,7 +184,7 @@ export async function listPublished(
   db: Executor,
   { cursor, limit, tag, username, followedBy }: FeedQuery,
 ) {
-  const conditions: SQL[] = [eq(posts.status, "published")];
+  const conditions: SQL[] = [isLive()];
   if (cursor) {
     // Row comparison = "strictly after the last post of the previous page".
     // Raw sql params carry no type, so cast explicitly (a bare Date won't serialize).
@@ -276,7 +282,7 @@ export async function listSitemapEntries(db: Executor) {
     })
     .from(posts)
     .innerJoin(users, eq(users.id, posts.authorId))
-    .where(eq(posts.status, "published"))
+    .where(isLive())
     .orderBy(desc(posts.publishedAt), desc(posts.id))
     .limit(SITEMAP_MAX_POSTS);
 }
@@ -289,12 +295,7 @@ export async function searchPosts(db: Executor, query: string, limit: number) {
     .select(feedColumns)
     .from(posts)
     .innerJoin(users, eq(users.id, posts.authorId))
-    .where(
-      and(
-        eq(posts.status, "published"),
-        sql`${posts.searchVector} @@ ${tsQuery}`,
-      ),
-    )
+    .where(and(isLive(), sql`${posts.searchVector} @@ ${tsQuery}`))
     .orderBy(
       sql`ts_rank(${posts.searchVector}, ${tsQuery}) desc`,
       desc(posts.publishedAt),
@@ -316,7 +317,7 @@ export async function searchTags(db: Executor, prefix: string, limit: number) {
             .select({ id: postTags.tagId })
             .from(postTags)
             .innerJoin(posts, eq(posts.id, postTags.postId))
-            .where(eq(posts.status, "published")),
+            .where(isLive()),
         ),
       ),
     )
@@ -349,9 +350,7 @@ export async function listFeatured(db: Executor, limit: number) {
     .select(feedColumns)
     .from(posts)
     .innerJoin(users, eq(users.id, posts.authorId))
-    .where(
-      and(eq(posts.status, "published"), sql`${posts.featuredAt} is not null`),
-    )
+    .where(and(isLive(), sql`${posts.featuredAt} is not null`))
     .orderBy(desc(posts.featuredAt))
     .limit(limit);
 }
@@ -364,7 +363,7 @@ export async function listTop(db: Executor, since: Date, limit: number) {
     .from(posts)
     .innerJoin(users, eq(users.id, posts.authorId))
     .leftJoin(reactions, eq(reactions.postId, posts.id))
-    .where(and(eq(posts.status, "published"), gte(posts.publishedAt, since)))
+    .where(and(isLive(), gte(posts.publishedAt, since)))
     .groupBy(posts.id, users.id)
     .orderBy(desc(count(reactions.postId)), desc(posts.publishedAt))
     .limit(limit);
@@ -418,4 +417,13 @@ export async function findRevision(
       and(eq(postRevisions.postId, postId), eq(postRevisions.id, revisionId)),
     );
   return row ?? null;
+}
+
+/** True when the post is publicly visible right now (see isLive). */
+export async function isPostLive(db: Executor, postId: string) {
+  const rows = await db
+    .select({ id: posts.id })
+    .from(posts)
+    .where(and(eq(posts.id, postId), isLive()));
+  return rows.length > 0;
 }

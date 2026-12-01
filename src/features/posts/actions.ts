@@ -119,6 +119,12 @@ export async function previewMarkdown(markdown: string): Promise<string> {
 export async function restoreRevisionAction(formData: FormData) {
   const user = await requireUser();
   const postId = String(formData.get("postId") ?? "");
+  // A restore is a save: it shares the save budget.
+  if (
+    !(await consumeRateLimit(getDb(), `app:post-save:${user.id}`, SAVE_LIMIT))
+  ) {
+    redirect(`/posts/${encodeURIComponent(postId)}/edit`);
+  }
   // Errors here (not your post, unknown revision) only come from crafted requests.
   await postService.restoreRevision(
     user.id,
