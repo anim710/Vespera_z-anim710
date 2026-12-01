@@ -173,10 +173,21 @@ describe("moderation queue", () => {
       (await service.listOpen(mod.id)).some((r) => r.postId === postId),
     ).toBe(false);
 
-    // The author can't simply publish it again.
+    // The author can't simply publish it again, nor unpublish first to get a draft.
     await expect(postService.publish(ann.id, postId)).rejects.toBeInstanceOf(
       PostError,
     );
+    await expect(postService.unpublish(ann.id, postId)).rejects.toBeInstanceOf(
+      PostError,
+    );
+    await expect(postService.publish(ann.id, postId)).rejects.toBeInstanceOf(
+      PostError,
+    );
+    const [after] = await testDb.db
+      .select({ status: posts.status })
+      .from(posts)
+      .where(eq(posts.id, postId));
+    expect(after.status).toBe("archived");
   });
 
   it("removing a comment soft-deletes it; dismissing leaves content alone", async () => {

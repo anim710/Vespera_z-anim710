@@ -9,6 +9,7 @@ import {
   inArray,
   like,
   lte,
+  ne,
   or,
   type SQL,
   sql,
@@ -73,11 +74,13 @@ export async function updateOwnedPost(
   authorId: string,
   changes: PostChanges,
 ): Promise<PostRow | undefined> {
-  const [row] = await db
-    .update(posts)
-    .set(changes)
-    .where(owned(postId, authorId))
-    .returning();
+  // A moderator's takedown (archived) is final: authors can edit the text but
+  // never change the status. Checked in the UPDATE itself, so no race.
+  const where =
+    changes.status === undefined
+      ? owned(postId, authorId)
+      : and(owned(postId, authorId), ne(posts.status, "archived"));
+  const [row] = await db.update(posts).set(changes).where(where).returning();
   return row;
 }
 
