@@ -41,6 +41,30 @@ describe("renderMarkdown", () => {
     expect(html).not.toContain("/evil/");
   });
 
+  it.each([
+    [
+      "dot segments",
+      "https://res.cloudinary.com/demo/image/upload/../../evil/image/upload/x",
+    ],
+    [
+      "encoded dots",
+      "https://res.cloudinary.com/demo/image/upload/%2e%2e/%2e%2e/evil/x",
+    ],
+    [
+      "backslashes",
+      "https://res.cloudinary.com/demo/image/upload/..\..\evil/x",
+    ],
+    [
+      "credentials",
+      "https://res.cloudinary.com/demo/image/upload/@evil.example/x",
+    ],
+  ])("drops images that only look like ours: %s", async (_, src) => {
+    const { html } = await renderMarkdown(`![x](<${src}>)`, {
+      imageUrlPrefix: "https://res.cloudinary.com/demo/image/upload/",
+    });
+    expect(html).not.toContain("<img");
+  });
+
   it("drops every image when uploads aren't configured", async () => {
     const { html } = await renderMarkdown("![a](https://example.com/a.png)");
     expect(html).not.toContain("<img");

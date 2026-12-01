@@ -22,13 +22,25 @@ function rehypeUgcLinks() {
   return (tree: HastRoot) => addUgcRel(tree);
 }
 
+// What follows our prefix in URLs we build: transformations and a public id.
+// No dots, "%", "\\" or "@", so "..", encoded or not, can't climb to another cloud.
+const OWN_IMAGE_PATH = /^[A-Za-z0-9_,:/-]+$/;
+
+function isOwnImage(src: unknown, prefix: string | undefined): boolean {
+  return (
+    prefix !== undefined &&
+    typeof src === "string" &&
+    src.startsWith(prefix) &&
+    OWN_IMAGE_PATH.test(src.slice(prefix.length))
+  );
+}
+
 function keepOwnImages(node: Nodes, prefix: string | undefined): void {
   if (!("children" in node)) return;
   node.children = node.children.filter(
     (child) =>
       !(child.type === "element" && child.tagName === "img") ||
-      (prefix !== undefined &&
-        String(child.properties.src ?? "").startsWith(prefix)),
+      isOwnImage(child.properties.src, prefix),
   );
   for (const child of node.children) {
     if (child.type === "element" && child.tagName === "img") {
