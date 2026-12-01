@@ -71,6 +71,20 @@
       "when": 1796134337772,
       "tag": "0009_post_revisions",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796135194433,
+      "tag": "0010_series",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796135211264,
+      "tag": "0011_posts_series_id",
+      "breakpoints": true
     }
   ]
 }

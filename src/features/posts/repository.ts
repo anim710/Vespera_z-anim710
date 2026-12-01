@@ -17,6 +17,7 @@ import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import {
   follows,
   postRevisions,
+  series,
   postTags,
   posts,
   reactions,
@@ -426,4 +427,38 @@ export async function isPostLive(db: Executor, postId: string) {
     .from(posts)
     .where(and(eq(posts.id, postId), isLive()));
   return rows.length > 0;
+}
+
+/** The author's series with this name (case-insensitive), created if missing. */
+export async function findOrCreateSeries(
+  db: Executor,
+  authorId: string,
+  title: string,
+) {
+  await db.insert(series).values({ authorId, title }).onConflictDoNothing();
+  const [row] = await db
+    .select({ id: series.id })
+    .from(series)
+    .where(
+      and(
+        eq(series.authorId, authorId),
+        sql`lower(${series.title}) = lower(${title})`,
+      ),
+    );
+  return row.id;
+}
+
+/** Title plus the live parts of a series, in writing order. */
+export async function findSeriesWithLiveParts(db: Executor, seriesId: string) {
+  const [info] = await db
+    .select({ title: series.title })
+    .from(series)
+    .where(eq(series.id, seriesId));
+  if (!info) return null;
+  const parts = await db
+    .select({ id: posts.id, title: posts.title, slug: posts.slug })
+    .from(posts)
+    .where(and(eq(posts.seriesId, seriesId), isLive()))
+    .orderBy(asc(posts.createdAt), asc(posts.id));
+  return { title: info.title, parts };
 }

@@ -147,6 +147,10 @@ export const posts = pgTable(
     publishedAt: timestamp("published_at", { withTimezone: true }),
     // Set by an admin to pin the post to the home page; null = not featured.
     featuredAt: timestamp("featured_at", { withTimezone: true }),
+    // Optional series membership; parts are ordered by created_at.
+    seriesId: uuid("series_id").references((): AnyPgColumn => series.id, {
+      onDelete: "set null",
+    }),
     // Maintained by Postgres from title + body; title matches rank higher.
     searchVector: tsvector("search_vector").generatedAlwaysAs(
       sql`setweight(to_tsvector('english', coalesce(title, '')), 'A') || setweight(to_tsvector('english', coalesce(content_md, '')), 'B')`,
@@ -346,4 +350,27 @@ export const postRevisions = pgTable(
       .defaultNow(),
   },
   (t) => [index("post_revisions_post_idx").on(t.postId, t.createdAt.desc())],
+);
+
+/** A named sequence of one author's posts ("Part 2 of 4"). */
+export const series = pgTable(
+  "series",
+  {
+    id: id(),
+    authorId: uuid("author_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    ...timestamps,
+  },
+  (t) => [
+    uniqueIndex("series_author_title_unique").on(
+      t.authorId,
+      sql`lower(${t.title})`,
+    ),
+    check(
+      "series_title_length",
+      sql`char_length(${t.title}) between 1 and 100`,
+    ),
+  ],
 );

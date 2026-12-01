@@ -101,6 +101,29 @@ async function PostView({ params }: Pick<Props, "params">) {
         // Rendered from Markdown and sanitized (rehype-sanitize) when saved.
         dangerouslySetInnerHTML={{ __html: post.contentHtml }}
       />
+      {post.series && post.series.parts.length > 1 && (
+        <nav aria-label="Series" className="grid gap-2 rounded-lg border p-4">
+          <p className="text-sm font-medium">
+            Part {post.series.parts.findIndex((p) => p.current) + 1} of{" "}
+            {post.series.parts.length} · {post.series.title}
+          </p>
+          <ol className="list-decimal pl-5 text-sm">
+            {post.series.parts.map((p) => (
+              <li key={p.slug}>
+                {p.current ? (
+                  <span aria-current="page" className="font-medium">
+                    {p.title}
+                  </span>
+                ) : (
+                  <Link href={`/${username}/${p.slug}`} className="underline">
+                    {p.title}
+                  </Link>
+                )}
+              </li>
+            ))}
+          </ol>
+        </nav>
+      )}
       <Suspense fallback={null}>
         <EngagementBar postId={post.id} />
       </Suspense>

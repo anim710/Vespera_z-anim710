@@ -266,3 +266,75 @@ describe("scheduled publishing", () => {
     );
   });
 });
+
+describe("series", () => {
+  const part = (title: string, seriesName: string) => ({
+    title,
+    contentMd: "x",
+    tags: [],
+    series: seriesName,
+  });
+
+  it("groups posts by series name and lists only live parts in writing order", async () => {
+    const p1 = await service.createDraft(
+      ann.id,
+      part("Rust 1", "Learning Rust"),
+    );
+    const p2 = await service.createDraft(
+      ann.id,
+      part("Rust 2", "learning rust"),
+    );
+    const p3 = await service.createDraft(
+      ann.id,
+      part("Rust 3", "Learning Rust"),
+    );
+    await service.publish(ann.id, p1.id);
+    await service.publish(ann.id, p2.id); // p3 stays a draft
+
+    const page = await service.getPublished(ann.username, p2.slug);
+    expect(page?.series).toEqual({
+      title: "Learning Rust",
+      parts: [
+        { title: "Rust 1", slug: p1.slug, current: false },
+        { title: "Rust 2", slug: p2.slug, current: true },
+      ],
+    });
+    expect(p3.seriesId).toBe(p1.seriesId);
+  });
+
+  it("keeps each author's series separate and detaches on an empty name", async () => {
+    const mine = await service.createDraft(ann.id, part("A", "Shared name"));
+    const theirs = await service.createDraft(bob.id, part("B", "Shared name"));
+    expect(mine.seriesId).not.toBe(theirs.seriesId);
+
+    const detached = await service.update(ann.id, mine.id, part("A", ""));
+    expect(detached.seriesId).toBeNull();
+  });
+
+  it("rejects overly long series names", async () => {
+    await expectPostError(
+      service.createDraft(ann.id, part("Long", "s".repeat(101))),
+      "INVALID",
+    );
+  });
+});
+
+describe("series and revisions", () => {
+  it("keeps a post in its series when an old revision is restored", async () => {
+    const post = await service.createDraft(ann.id, {
+      title: "Ep 1",
+      contentMd: "one",
+      tags: [],
+      series: "Podcast notes",
+    });
+    await service.update(ann.id, post.id, {
+      title: "Ep 1 (edited)",
+      contentMd: "one!",
+      tags: [],
+      series: "Podcast notes",
+    });
+    const [rev] = await service.listRevisions(ann.id, post.id);
+    const restored = await service.restoreRevision(ann.id, post.id, rev.id);
+    expect(restored.seriesId).toBe(post.seriesId);
+  });
+});

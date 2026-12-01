@@ -21,11 +21,20 @@ async function EditPost({
     throw error;
   });
   // Only what the editor needs reaches the browser (not search_vector, HTML, …).
-  const { id: postId, title, contentMd, tags, status } = post;
+  const { id: postId, title, contentMd, tags, status, seriesTitle } = post;
   const revisions = await postService.listRevisions(user.id, postId);
   return (
     <>
-      <PostEditor post={{ id: postId, title, contentMd, tags, status }} />
+      <PostEditor
+        post={{
+          id: postId,
+          title,
+          contentMd,
+          tags,
+          status,
+          series: seriesTitle,
+        }}
+      />
       {revisions.length > 0 && (
         <section
           aria-labelledby="history-heading"

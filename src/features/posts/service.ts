@@ -7,7 +7,9 @@ import {
   type Executor,
   findAuthor,
   findOwnedPost,
+  findOrCreateSeries,
   findPublishedByAuthorAndSlug,
+  findSeriesWithLiveParts,
   findRevision,
   findTagNames,
   findTagNamesForPosts,
@@ -102,12 +104,29 @@ async function withTags(db: Executor, post: PostRow) {
 }
 
 export function createPostService({ db }: { db: PostgresJsDatabase }) {
+  async function seriesBox(seriesId: string, currentId: string) {
+    const found = await findSeriesWithLiveParts(db, seriesId);
+    if (!found) return null;
+    return {
+      title: found.title,
+      parts: found.parts.map((p) => ({
+        title: p.title,
+        slug: p.slug,
+        current: p.id === currentId,
+      })),
+    };
+  }
+
   return {
     async createDraft(authorId: string, input: unknown) {
       const data = parseInput(input);
       const fields = await renderFields(data);
       return db.transaction(async (tx) => {
+        const seriesId = data.series
+          ? await findOrCreateSeries(tx, authorId, data.series)
+          : null;
         const post = await insertPost(tx, {
+          seriesId,
           ...fields,
           authorId,
           slug: generatePostSlug(data.title),
@@ -135,7 +154,17 @@ export function createPostService({ db }: { db: PostgresJsDatabase }) {
             contentMd: current.contentMd,
           });
         }
-        const post = await updateOwnedPost(tx, postId, authorId, fields);
+        const post = await updateOwnedPost(tx, postId, authorId, {
+          ...fields,
+          // Absent: leave series alone (e.g. restoring a revision).
+          ...(data.series === undefined
+            ? {}
+            : {
+                seriesId: data.series
+                  ? await findOrCreateSeries(tx, authorId, data.series)
+                  : null,
+              }),
+        });
         if (!post) throw notFound();
         await replacePostTags(tx, post.id, data.tags);
         return withTags(tx, post);
@@ -213,7 +242,13 @@ export function createPostService({ db }: { db: PostgresJsDatabase }) {
       assertPostId(postId);
       const post = await findOwnedPost(db, postId, authorId);
       if (!post) throw notFound();
-      return withTags(db, post);
+      const seriesInfo = post.seriesId
+        ? await findSeriesWithLiveParts(db, post.seriesId)
+        : null;
+      return {
+        ...(await withTags(db, post)),
+        seriesTitle: seriesInfo?.title ?? "",
+      };
     },
 
     async getPublished(username: string, slug: string) {
@@ -223,6 +258,9 @@ export function createPostService({ db }: { db: PostgresJsDatabase }) {
         ...row.post,
         author: row.author,
         tags: await findTagNames(db, row.post.id),
+        series: row.post.seriesId
+          ? await seriesBox(row.post.seriesId, row.post.id)
+          : null,
       };
     },
 

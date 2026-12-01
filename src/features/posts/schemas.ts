@@ -12,6 +12,12 @@ function normalizeTags(raw: string[]): string[] {
 }
 
 export const postInputSchema = z.strictObject({
+  // Series name: "" removes the post from its series; absent leaves it as is.
+  series: z
+    .string()
+    .trim()
+    .max(100, "Series names are at most 100 characters")
+    .optional(),
   title: z.string().trim().min(1, "Title is required").max(150),
   contentMd: z.string().max(100_000, "Post is too long"),
   tags: z

@@ -12,6 +12,7 @@ export type EditablePost = {
   id: string;
   title: string;
   contentMd: string;
+  series: string;
   tags: string[];
   status: "draft" | "published" | "archived";
 };
@@ -30,6 +31,7 @@ export function PostEditor({ post }: { post?: EditablePost }) {
   // action, which would snap the editor back to the originally loaded text.
   const [title, setTitle] = useState(post?.title ?? "");
   const [tags, setTags] = useState(post?.tags.join(", ") ?? "");
+  const [seriesName, setSeriesName] = useState(post?.series ?? "");
   const [content, setContent] = useState(post?.contentMd ?? "");
   const [scheduleLocal, setScheduleLocal] = useState("");
   const [tab, setTab] = useState<"write" | "preview">("write");
@@ -63,6 +65,19 @@ export function PostEditor({ post }: { post?: EditablePost }) {
           className="text-lg"
         />
         <FieldError messages={state.fieldErrors?.title} />
+      </div>
+
+      <div className="grid gap-1.5">
+        <Label htmlFor="series">Series (optional)</Label>
+        <Input
+          id="series"
+          name="series"
+          value={seriesName}
+          onChange={(e) => setSeriesName(e.target.value)}
+          maxLength={100}
+          placeholder="e.g. Learning Rust"
+        />
+        <FieldError messages={state.fieldErrors?.series} />
       </div>
 
       <div className="grid gap-1.5">

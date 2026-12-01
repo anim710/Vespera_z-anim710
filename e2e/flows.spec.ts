@@ -278,3 +278,26 @@ test("a scheduled post waits on the dashboard and stays off the feed", async ({
   await page.goto("/");
   await expect(page.getByRole("link", { name: title })).toHaveCount(0);
 });
+
+test("posts in a series link to each other", async ({ page, request }) => {
+  const author = await createVerifiedUser(request, "serialist");
+  await signIn(page, author.email);
+  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+
+  const stamp = Date.now();
+  for (const n of [1, 2]) {
+    await page.goto("/new");
+    await page.getByLabel("Title").fill(`Saga part ${n} ${stamp}`);
+    await page.getByLabel("Series (optional)").fill("E2E Saga");
+    await page.getByLabel("Content (Markdown)").fill(`Chapter ${n}`);
+    await page.getByRole("button", { name: "Publish" }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toContainText(
+      `part ${n}`,
+    );
+  }
+
+  const box = page.getByRole("navigation", { name: "Series" });
+  await expect(box).toContainText("Part 2 of 2 · E2E Saga");
+  await box.getByRole("link", { name: `Saga part 1 ${stamp}` }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("part 1");
+});

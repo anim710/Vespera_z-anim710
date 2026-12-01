@@ -42,6 +42,7 @@ function readForm(formData: FormData) {
       title: field("title"),
       contentMd: field("contentMd"),
       tags: field("tags").split(","),
+      series: field("series"),
     },
   };
 }
