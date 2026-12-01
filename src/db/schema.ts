@@ -249,3 +249,48 @@ export const comments = pgTable(
     ),
   ],
 );
+
+export const REACTION_TYPES = ["like", "unicorn", "fire"] as const;
+
+export const reactions = pgTable(
+  "reactions",
+  {
+    postId: uuid("post_id")
+      .notNull()
+      .references(() => posts.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    type: text("type", { enum: REACTION_TYPES }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.postId, t.userId, t.type] }),
+    index("reactions_user_idx").on(t.userId),
+    check(
+      "reactions_type_valid",
+      sql`${t.type} in ('like', 'unicorn', 'fire')`,
+    ),
+  ],
+);
+
+export const bookmarks = pgTable(
+  "bookmarks",
+  {
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    postId: uuid("post_id")
+      .notNull()
+      .references(() => posts.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.userId, t.postId] }),
+    index("bookmarks_user_recent_idx").on(t.userId, t.createdAt.desc()),
+  ],
+);
