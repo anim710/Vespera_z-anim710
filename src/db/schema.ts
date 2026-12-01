@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import {
   boolean,
   check,
+  customType,
   index,
   integer,
   pgTable,
@@ -14,6 +15,8 @@ import {
 import { uuidv7 } from "../lib/id"; // relative: drizzle-kit doesn't resolve "@/"
 
 // Field keys follow Better Auth's core schema; column names are snake_case.
+const tsvector = customType<{ data: string }>({ dataType: () => "tsvector" });
+
 const id = () => uuid("id").primaryKey().$defaultFn(uuidv7);
 const timestamps = {
   createdAt: timestamp("created_at", { withTimezone: true })
@@ -132,6 +135,10 @@ export const posts = pgTable(
     readingMinutes: integer("reading_minutes").notNull().default(0),
     status: text("status", { enum: POST_STATUSES }).notNull().default("draft"),
     publishedAt: timestamp("published_at", { withTimezone: true }),
+    // Maintained by Postgres from title + body; title matches rank higher.
+    searchVector: tsvector("search_vector").generatedAlwaysAs(
+      sql`setweight(to_tsvector('english', coalesce(title, '')), 'A') || setweight(to_tsvector('english', coalesce(content_md, '')), 'B')`,
+    ),
     ...timestamps,
   },
   (t) => [
@@ -153,6 +160,7 @@ export const posts = pgTable(
       sql`${t.status} <> 'published' or ${t.publishedAt} is not null`,
     ),
     check("posts_reading_minutes_nonneg", sql`${t.readingMinutes} >= 0`),
+    index("posts_search_idx").using("gin", t.searchVector),
   ],
 );
 

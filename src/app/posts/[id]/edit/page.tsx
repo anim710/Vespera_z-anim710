@@ -17,7 +17,9 @@ async function EditPost({
     if (error instanceof PostError && error.code === "NOT_FOUND") notFound();
     throw error;
   });
-  return <PostEditor post={post} />;
+  // Only what the editor needs reaches the browser (not search_vector, HTML, …).
+  const { id: postId, title, contentMd, tags, status } = post;
+  return <PostEditor post={{ id: postId, title, contentMd, tags, status }} />;
 }
 
 export default function EditPostPage(props: PageProps<"/posts/[id]/edit">) {

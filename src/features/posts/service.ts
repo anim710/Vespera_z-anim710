@@ -14,6 +14,9 @@ import {
   listPostsByAuthor,
   listPublished,
   listSitemapEntries,
+  searchPeople,
+  searchPosts,
+  searchTags,
   type PostRow,
   replacePostTags,
   updateOwnedPost,
@@ -26,6 +29,10 @@ import {
 } from "./schemas";
 
 export const FEED_PAGE_SIZE = 20;
+const SEARCH_MAX_CHARS = 100;
+const SEARCH_POST_LIMIT = 20;
+const SEARCH_TAG_LIMIT = 10;
+const SEARCH_PEOPLE_LIMIT = 5;
 
 export type FeedRequest = {
   cursor?: string;
@@ -198,6 +205,27 @@ export function createPostService({ db }: { db: PostgresJsDatabase }) {
 
     listSitemapEntries() {
       return listSitemapEntries(db);
+    },
+
+    /** Posts by full text, tags by prefix, people by username/name. */
+    async search(rawQuery: string) {
+      const query = rawQuery.trim().slice(0, SEARCH_MAX_CHARS);
+      if (!query) return { posts: [], tags: [], people: [] };
+      const tagPrefix = normalizeTag(query);
+      const [found, tagNames, people] = await Promise.all([
+        searchPosts(db, query, SEARCH_POST_LIMIT),
+        tagPrefix ? searchTags(db, tagPrefix, SEARCH_TAG_LIMIT) : [],
+        searchPeople(db, query, SEARCH_PEOPLE_LIMIT),
+      ]);
+      const tagsByPost = await findTagNamesForPosts(
+        db,
+        found.map((p) => p.id),
+      );
+      return {
+        posts: found.map((p) => ({ ...p, tags: tagsByPost.get(p.id) ?? [] })),
+        tags: tagNames,
+        people,
+      };
     },
   };
 }

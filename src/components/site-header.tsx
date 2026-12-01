@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { SignOutButton } from "@/features/auth/components/sign-out-button";
 import { getSessionUser } from "@/lib/session";
 
@@ -10,6 +11,21 @@ function HeaderShell({ children }: { children?: React.ReactNode }) {
         <Link href="/" className="font-semibold tracking-tight">
           Vespara
         </Link>
+        <form
+          action="/search"
+          method="get"
+          role="search"
+          className="mx-4 hidden flex-1 sm:block"
+        >
+          <Input
+            type="search"
+            name="q"
+            placeholder="Search…"
+            aria-label="Search posts, tags and people"
+            maxLength={100}
+            className="max-w-xs"
+          />
+        </form>
         <div className="flex items-center gap-2">{children}</div>
       </nav>
     </header>

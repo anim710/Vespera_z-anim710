@@ -1,6 +1,18 @@
-import { and, asc, desc, eq, inArray, type SQL, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  ilike,
+  inArray,
+  like,
+  or,
+  type SQL,
+  sql,
+} from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import { postTags, posts, tags, users } from "@/db/schema";
+import { escapeLike } from "@/lib/like";
 import type { FeedCursor } from "./cursor";
 
 /** A database or a transaction: repositories work inside either. */
@@ -137,6 +149,17 @@ export type FeedQuery = {
   username?: string;
 };
 
+/** What a feed card shows. */
+const feedColumns = {
+  id: posts.id,
+  title: posts.title,
+  slug: posts.slug,
+  excerpt: posts.excerpt,
+  readingMinutes: posts.readingMinutes,
+  publishedAt: posts.publishedAt,
+  author: { username: users.username, name: users.name, image: users.image },
+};
+
 /** Published posts, newest first; served by posts_feed_idx. */
 export async function listPublished(
   db: Executor,
@@ -164,19 +187,7 @@ export async function listPublished(
     );
   }
   return db
-    .select({
-      id: posts.id,
-      title: posts.title,
-      slug: posts.slug,
-      excerpt: posts.excerpt,
-      readingMinutes: posts.readingMinutes,
-      publishedAt: posts.publishedAt,
-      author: {
-        username: users.username,
-        name: users.name,
-        image: users.image,
-      },
-    })
+    .select(feedColumns)
     .from(posts)
     .innerJoin(users, eq(users.id, posts.authorId))
     .where(and(...conditions))
@@ -231,4 +242,53 @@ export async function listSitemapEntries(db: Executor) {
     .where(eq(posts.status, "published"))
     .orderBy(desc(posts.publishedAt), desc(posts.id))
     .limit(SITEMAP_MAX_POSTS);
+}
+
+/** Full-text match on title + body, best first; served by posts_search_idx. */
+export async function searchPosts(db: Executor, query: string, limit: number) {
+  // websearch_to_tsquery accepts any user input without syntax errors.
+  const tsQuery = sql`websearch_to_tsquery('english', ${query})`;
+  return db
+    .select(feedColumns)
+    .from(posts)
+    .innerJoin(users, eq(users.id, posts.authorId))
+    .where(
+      and(
+        eq(posts.status, "published"),
+        sql`${posts.searchVector} @@ ${tsQuery}`,
+      ),
+    )
+    .orderBy(
+      sql`ts_rank(${posts.searchVector}, ${tsQuery}) desc`,
+      desc(posts.publishedAt),
+    )
+    .limit(limit);
+}
+
+export async function searchTags(db: Executor, prefix: string, limit: number) {
+  const rows = await db
+    .select({ name: tags.name })
+    .from(tags)
+    .where(like(tags.name, `${escapeLike(prefix)}%`))
+    .orderBy(asc(tags.name))
+    .limit(limit);
+  return rows.map((r) => r.name);
+}
+
+export async function searchPeople(db: Executor, query: string, limit: number) {
+  const pattern = escapeLike(query);
+  return db
+    .select({ username: users.username, name: users.name, image: users.image })
+    .from(users)
+    .where(
+      and(
+        eq(users.status, "active"),
+        or(
+          ilike(users.username, `${pattern}%`),
+          ilike(users.name, `%${pattern}%`),
+        ),
+      ),
+    )
+    .orderBy(asc(users.username))
+    .limit(limit);
 }

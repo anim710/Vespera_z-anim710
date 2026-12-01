@@ -141,3 +141,41 @@ describe("sitemap entries", () => {
     );
   });
 });
+
+describe("search", () => {
+  it("finds published posts by full text, never drafts", async () => {
+    const result = await service.search("A3");
+    expect(result.posts.map((p) => p.title)).toEqual(["A3"]);
+    expect((await service.search("secret draft")).posts).toEqual([]);
+  });
+
+  it("attaches tags and author to post results", async () => {
+    const [hit] = (await service.search("A2")).posts;
+    expect(hit).toMatchObject({
+      tags: ["javascript", "react"],
+      author: expect.objectContaining({ username: ann.username }),
+    });
+  });
+
+  it("matches tags by prefix and people by username or name", async () => {
+    const result = await service.search("Java");
+    expect(result.tags).toEqual(["javascript"]);
+    expect((await service.search("bo")).people.map((p) => p.username)).toEqual([
+      bob.username,
+    ]);
+  });
+
+  it("treats LIKE wildcards literally and survives malformed search syntax", async () => {
+    expect((await service.search("%")).people).toEqual([]);
+    expect((await service.search("_")).tags).toEqual([]);
+    await expect(service.search('"unbalanced ( OR -')).resolves.toBeDefined();
+  });
+
+  it("returns nothing for a blank query", async () => {
+    expect(await service.search("   ")).toEqual({
+      posts: [],
+      tags: [],
+      people: [],
+    });
+  });
+});
