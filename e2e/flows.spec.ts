@@ -105,3 +105,48 @@ test("an admin bans a user, who then cannot sign in", async ({
   await signIn(page, victim.email);
   await expect(page.getByText("This account has been suspended")).toBeVisible();
 });
+
+test("readers comment, reply, and deleting keeps the thread intact", async ({
+  page,
+  request,
+}) => {
+  const writer = await createVerifiedUser(request, "commenter");
+  await signIn(page, writer.email);
+  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+
+  await page.goto("/new");
+  await page.getByLabel("Title").fill(`Discuss ${Date.now()}`);
+  await page.getByLabel("Content (Markdown)").fill("Thoughts?");
+  await page.getByRole("button", { name: "Publish" }).click();
+  await expect(
+    page.getByRole("heading", { name: /Comments \(0\)/ }),
+  ).toBeVisible();
+
+  await page
+    .getByLabel("Post comment")
+    .fill("First! <script>alert(1)</script>");
+  await page.getByRole("button", { name: "Post comment" }).click();
+  await expect(
+    page.getByRole("heading", { name: /Comments \(1\)/ }),
+  ).toBeVisible();
+  // Shown as text, never run.
+  await expect(
+    page.getByText("First! <script>alert(1)</script>"),
+  ).toBeVisible();
+
+  await page.getByRole("button", { name: "Reply" }).first().click();
+  await page.getByLabel("Reply").fill("A reply");
+  await page.getByRole("button", { name: "Reply", exact: true }).last().click();
+  await expect(page.getByText("A reply")).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: /Comments \(2\)/ }),
+  ).toBeVisible();
+
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.getByRole("button", { name: "Delete" }).first().click();
+  await expect(page.getByText("[deleted]")).toBeVisible();
+  await expect(page.getByText("A reply")).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: /Comments \(1\)/ }),
+  ).toBeVisible();
+});
