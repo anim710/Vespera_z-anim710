@@ -236,6 +236,8 @@ test("an author restores an earlier version from the history", async ({
   await page.getByLabel("Content (Markdown)").fill("Original text");
   await page.getByRole("button", { name: "Save draft" }).click();
   await expect(page).toHaveURL(/\/posts\/.+\/edit$/);
+  // The URL changes before the edit page renders; don't type into the old form.
+  await expect(page.getByRole("heading", { name: "Edit post" })).toBeVisible();
 
   await page.getByLabel("Title").fill("Changed title");
   await page.getByRole("button", { name: "Save draft" }).click();
@@ -300,4 +302,38 @@ test("posts in a series link to each other", async ({ page, request }) => {
   await expect(box).toContainText("Part 2 of 2 · E2E Saga");
   await box.getByRole("link", { name: `Saga part 1 ${stamp}` }).click();
   await expect(page.getByRole("heading", { level: 1 })).toContainText("part 1");
+});
+
+test("authors see views, reactions and comments on their stats page", async ({
+  page,
+  request,
+}) => {
+  const author = await createVerifiedUser(request, "statsfan");
+  await signIn(page, author.email);
+  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+
+  const title = `Measured ${Date.now()}`;
+  await page.goto("/new");
+  await page.getByLabel("Title").fill(title);
+  await page.getByLabel("Content (Markdown)").fill("Count me.");
+  await page.getByRole("button", { name: "Publish" }).click();
+  await expect(
+    page.getByRole("heading", { level: 1, name: title }),
+  ).toBeVisible();
+  await page.reload();
+  await page.getByRole("button", { name: /^Like: / }).click();
+
+  await page.goto("/dashboard");
+  await page.getByRole("link", { name: "Stats" }).click();
+  // Wait for the navigation, or the reload below would reload /dashboard.
+  await page.waitForURL("**/dashboard/stats");
+  const row = page.getByRole("row").filter({ hasText: title });
+  // Views are recorded after each response, so allow a moment.
+  await expect(async () => {
+    await page.reload();
+    await expect(row).toBeVisible(); // the table streams in after the shell
+    const cells = await row.getByRole("cell").allInnerTexts();
+    expect(Number(cells[1])).toBeGreaterThanOrEqual(2); // views
+    expect(cells[2]).toBe("1"); // reactions
+  }).toPass({ timeout: 10_000 });
 });

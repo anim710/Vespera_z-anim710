@@ -5,6 +5,7 @@ import {
   boolean,
   check,
   customType,
+  date,
   index,
   integer,
   pgTable,
@@ -373,4 +374,17 @@ export const series = pgTable(
       sql`char_length(${t.title}) between 1 and 100`,
     ),
   ],
+);
+
+/** Daily page-view counters per post (UTC days). */
+export const postViews = pgTable(
+  "post_views",
+  {
+    postId: uuid("post_id")
+      .notNull()
+      .references(() => posts.id, { onDelete: "cascade" }),
+    day: date("day").notNull(),
+    views: integer("views").notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.postId, t.day] })],
 );

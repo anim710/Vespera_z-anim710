@@ -5,6 +5,9 @@ export default defineConfig({
   testDir: "e2e",
   // Tests share one database; serial runs keep them independent and readable.
   workers: 1,
+  // A freshly built server is slow on first hits; defaults (30s/5s) flake then.
+  timeout: 60_000,
+  expect: { timeout: 10_000 },
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? "github" : "list",
   use: { baseURL: BASE_URL, trace: "retain-on-failure" },
