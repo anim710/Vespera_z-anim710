@@ -1,6 +1,8 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { getDb } from "@/lib/db";
+import { consumeRateLimit } from "@/lib/rate-limit";
 import { postService } from "@/lib/posts";
 import { requireUser } from "@/lib/session";
 import { renderMarkdown } from "./markdown";
@@ -11,6 +13,13 @@ export type EditorState = {
   fieldErrors?: Record<string, string[] | undefined>;
   notice?: string;
 };
+
+const HOUR_MS = 3_600_000;
+// Generous for real writers, tight enough to stop scripted spam.
+const SAVE_LIMIT = { max: 30, windowMs: HOUR_MS };
+const PUBLISH_LIMIT = { max: 10, windowMs: HOUR_MS };
+const PREVIEW_LIMIT = { max: 120, windowMs: 10 * 60_000 };
+const TOO_MANY = "You're doing that too often. Please try again later.";
 
 const INTENTS = ["save", "publish", "unpublish", "delete"] as const;
 type Intent = (typeof INTENTS)[number];
@@ -45,6 +54,19 @@ export async function submitPost(
   const user = await requireUser();
   const { intent, postId, input } = readForm(formData);
   let destination: string;
+
+  if (intent !== "delete") {
+    const db = getDb();
+    const allowed =
+      (await consumeRateLimit(db, `app:post-save:${user.id}`, SAVE_LIMIT)) &&
+      (intent !== "publish" ||
+        (await consumeRateLimit(
+          db,
+          `app:post-publish:${user.id}`,
+          PUBLISH_LIMIT,
+        )));
+    if (!allowed) return { error: TOO_MANY };
+  }
 
   try {
     if (intent === "delete") {
@@ -82,9 +104,14 @@ const PREVIEW_MAX_CHARS = 100_000;
 
 /** Same sanitizing pipeline as saving, so the preview matches the real page. */
 export async function previewMarkdown(markdown: string): Promise<string> {
-  await requireUser();
+  const user = await requireUser();
   if (typeof markdown !== "string" || markdown.length > PREVIEW_MAX_CHARS) {
     return "";
+  }
+  if (
+    !(await consumeRateLimit(getDb(), `app:preview:${user.id}`, PREVIEW_LIMIT))
+  ) {
+    return `<p>${TOO_MANY}</p>`;
   }
   return (await renderMarkdown(markdown)).html;
 }

@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+  bigint,
   boolean,
   check,
   customType,
@@ -203,3 +204,15 @@ export const postTags = pgTable(
     index("post_tags_tag_idx").on(t.tagId),
   ],
 );
+
+/**
+ * Shared, database-backed rate-limit counters (works across serverless
+ * instances). Better Auth writes IP-based keys; app keys start with "app:".
+ */
+export const rateLimits = pgTable("rate_limits", {
+  id: id(),
+  key: text("key").notNull().unique(),
+  count: integer("count").notNull(),
+  // Unix epoch milliseconds, as Better Auth stores it.
+  lastRequest: bigint("last_request", { mode: "number" }).notNull(),
+});

@@ -4,7 +4,13 @@ import { APIError } from "better-auth/api";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { eq } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
-import { accounts, sessions, users, verifications } from "@/db/schema";
+import {
+  accounts,
+  rateLimits,
+  sessions,
+  users,
+  verifications,
+} from "@/db/schema";
 import type { SendEmail } from "@/lib/email";
 import type { Env } from "@/lib/env";
 import { uuidv7 } from "@/lib/id";
@@ -33,9 +39,24 @@ export function createAuth({ db, env, sendEmail }: AuthDeps) {
         session: sessions,
         account: accounts,
         verification: verifications,
+        rateLimit: rateLimits,
       },
     }),
-    advanced: { database: { generateId: () => uuidv7() } },
+    advanced: {
+      database: { generateId: () => uuidv7() },
+      // Vercel overwrites these with the real client IP, so clients can't spoof them.
+      ipAddress: { ipAddressHeaders: ["x-forwarded-for", "x-real-ip"] },
+    },
+    // Stored in Postgres so limits hold across serverless instances (prod only).
+    rateLimit: {
+      storage: "database",
+      customRules: {
+        "/sign-in/email": { window: 60, max: 5 },
+        "/sign-up/email": { window: 3600, max: 5 },
+        "/request-password-reset": { window: 3600, max: 3 },
+        "/send-verification-email": { window: 3600, max: 3 },
+      },
+    },
     emailAndPassword: {
       enabled: true,
       requireEmailVerification: true,

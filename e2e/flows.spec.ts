@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import {
+  BASE_URL,
   createVerifiedUser,
   PASSWORD,
   signIn,
@@ -8,8 +9,26 @@ import {
   verifyEmail,
 } from "./helpers";
 
+// Production builds enforce rate limits; every test starts with fresh counters.
+test.beforeEach(async () => {
+  await sql`delete from rate_limits`;
+});
+
 test.afterAll(async () => {
   await sql.end();
+});
+
+test("repeated failed sign-ins are rate limited", async ({ request }) => {
+  const statuses: number[] = [];
+  for (let attempt = 0; attempt < 6; attempt++) {
+    const response = await request.post("/api/auth/sign-in/email", {
+      data: { email: uniqueEmail("guess"), password: "wrong password!!" },
+      headers: { Origin: BASE_URL },
+    });
+    statuses.push(response.status());
+  }
+  expect(statuses.slice(0, 5).every((s) => s === 401)).toBe(true);
+  expect(statuses[5]).toBe(429);
 });
 
 test("signed-out visitors are sent to sign in from private pages", async ({
