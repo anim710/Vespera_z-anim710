@@ -1,5 +1,14 @@
 import { z } from "zod";
 
+const INTEGRATIONS = [
+  ["GitHub OAuth", ["GITHUB_CLIENT_ID", "GITHUB_CLIENT_SECRET"]],
+  [
+    "Cloudinary",
+    ["CLOUDINARY_CLOUD_NAME", "CLOUDINARY_API_KEY", "CLOUDINARY_API_SECRET"],
+  ],
+  ["Turnstile", ["NEXT_PUBLIC_TURNSTILE_SITE_KEY", "TURNSTILE_SECRET_KEY"]],
+] as const;
+
 /** Also used alone by drizzle-kit, which needs nothing else. */
 export const databaseUrl = z.url({ protocol: /^postgres(ql)?$/ });
 
@@ -15,18 +24,24 @@ const envSchema = z
     GITHUB_CLIENT_SECRET: z.string().min(1).optional(),
     // Opt-in for production builds without a real mailer (e2e tests, previews).
     EMAIL_TRANSPORT: z.enum(["console"]).optional(),
+    CLOUDINARY_CLOUD_NAME: z.string().min(1).optional(),
+    CLOUDINARY_API_KEY: z.string().min(1).optional(),
+    CLOUDINARY_API_SECRET: z.string().min(1).optional(),
+    NEXT_PUBLIC_TURNSTILE_SITE_KEY: z.string().min(1).optional(),
+    TURNSTILE_SECRET_KEY: z.string().min(1).optional(),
   })
   .superRefine((env, ctx) => {
-    if (!env.GITHUB_CLIENT_ID !== !env.GITHUB_CLIENT_SECRET) {
-      const missing = env.GITHUB_CLIENT_ID
-        ? "GITHUB_CLIENT_SECRET"
-        : "GITHUB_CLIENT_ID";
-      ctx.addIssue({
-        code: "custom",
-        path: [missing],
-        message:
-          "GitHub OAuth needs both GITHUB_CLIENT_ID and GITHUB_CLIENT_SECRET",
-      });
+    // Optional integrations: set every variable of a group, or none of them.
+    for (const [name, keys] of INTEGRATIONS) {
+      const set = keys.filter((key) => env[key]);
+      if (set.length === 0 || set.length === keys.length) continue;
+      for (const key of keys.filter((k) => !env[k])) {
+        ctx.addIssue({
+          code: "custom",
+          path: [key],
+          message: `${name} needs all of: ${keys.join(", ")}`,
+        });
+      }
     }
   });
 

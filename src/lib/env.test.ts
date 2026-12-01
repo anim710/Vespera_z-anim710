@@ -81,3 +81,31 @@ describe("parseEnv on Vercel", () => {
     expect(() => parseEnv(withoutUrl)).toThrow(/BETTER_AUTH_URL/);
   });
 });
+
+describe("parseEnv optional integrations", () => {
+  const cloudinary = {
+    CLOUDINARY_CLOUD_NAME: "demo",
+    CLOUDINARY_API_KEY: "123",
+    CLOUDINARY_API_SECRET: "secret",
+  };
+  const turnstile = {
+    NEXT_PUBLIC_TURNSTILE_SITE_KEY: "site",
+    TURNSTILE_SECRET_KEY: "secret",
+  };
+
+  it("accepts complete Cloudinary and Turnstile settings", () => {
+    expect(parseEnv({ ...valid, ...cloudinary, ...turnstile })).toMatchObject({
+      ...cloudinary,
+      ...turnstile,
+    });
+  });
+
+  it("rejects a partial Cloudinary or Turnstile setup, naming what's missing", () => {
+    expect(() =>
+      parseEnv({ ...valid, ...cloudinary, CLOUDINARY_API_SECRET: undefined }),
+    ).toThrow(/CLOUDINARY_API_SECRET/);
+    expect(() =>
+      parseEnv({ ...valid, NEXT_PUBLIC_TURNSTILE_SITE_KEY: "site" }),
+    ).toThrow(/TURNSTILE_SECRET_KEY/);
+  });
+});
