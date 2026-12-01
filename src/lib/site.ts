@@ -6,6 +6,6 @@ export const siteUrl = parseEnv(process.env).BETTER_AUTH_URL.replace(
   "",
 );
 
-// shortcut: placeholder until the owner picks a public contact address;
-// replace before launch (shown on /privacy and /terms).
-export const CONTACT_EMAIL = "privacy@example.com";
+// shortcut: temporary inbox chosen by the owner; swap for a permanent
+// address (e.g. on the site domain) later. Shown on /privacy and /terms.
+export const CONTACT_EMAIL = "dummyzahid5@gmail.com";
