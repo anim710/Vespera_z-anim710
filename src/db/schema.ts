@@ -330,3 +330,20 @@ export const tagFollows = pgTable(
   },
   (t) => [primaryKey({ columns: [t.userId, t.tagId] })],
 );
+
+/** Earlier versions of a post, saved on each edit (newest 20 kept per post). */
+export const postRevisions = pgTable(
+  "post_revisions",
+  {
+    id: id(),
+    postId: uuid("post_id")
+      .notNull()
+      .references(() => posts.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    contentMd: text("content_md").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [index("post_revisions_post_idx").on(t.postId, t.createdAt.desc())],
+);

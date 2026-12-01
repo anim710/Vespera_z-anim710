@@ -15,6 +15,7 @@ import {
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import {
   follows,
+  postRevisions,
   postTags,
   posts,
   reactions,
@@ -367,4 +368,54 @@ export async function listTop(db: Executor, since: Date, limit: number) {
     .groupBy(posts.id, users.id)
     .orderBy(desc(count(reactions.postId)), desc(posts.publishedAt))
     .limit(limit);
+}
+
+export const MAX_REVISIONS = 20;
+
+/** Stores the version being replaced, then trims to the newest MAX_REVISIONS. */
+export async function saveRevision(
+  db: Executor,
+  values: { postId: string; title: string; contentMd: string },
+) {
+  await db.insert(postRevisions).values(values);
+  const keep = db
+    .select({ id: postRevisions.id })
+    .from(postRevisions)
+    .where(eq(postRevisions.postId, values.postId))
+    .orderBy(desc(postRevisions.createdAt), desc(postRevisions.id))
+    .limit(MAX_REVISIONS);
+  await db
+    .delete(postRevisions)
+    .where(
+      and(
+        eq(postRevisions.postId, values.postId),
+        sql`${postRevisions.id} not in ${keep}`,
+      ),
+    );
+}
+
+export async function listRevisions(db: Executor, postId: string) {
+  return db
+    .select({
+      id: postRevisions.id,
+      title: postRevisions.title,
+      createdAt: postRevisions.createdAt,
+    })
+    .from(postRevisions)
+    .where(eq(postRevisions.postId, postId))
+    .orderBy(desc(postRevisions.createdAt), desc(postRevisions.id));
+}
+
+export async function findRevision(
+  db: Executor,
+  postId: string,
+  revisionId: string,
+) {
+  const [row] = await db
+    .select()
+    .from(postRevisions)
+    .where(
+      and(eq(postRevisions.postId, postId), eq(postRevisions.id, revisionId)),
+    );
+  return row ?? null;
 }

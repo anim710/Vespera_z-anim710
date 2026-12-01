@@ -169,3 +169,54 @@ describe("post service", () => {
     expect(list[0].id).toBe(mine.id);
   });
 });
+
+describe("revision history", () => {
+  const edit = (title: string, contentMd: string) => ({
+    title,
+    contentMd,
+    tags: [],
+  });
+
+  it("keeps the previous version on each real change, newest first", async () => {
+    const post = await service.createDraft(ann.id, edit("v1", "first"));
+    await service.update(ann.id, post.id, edit("v2", "second"));
+    await service.update(ann.id, post.id, edit("v2", "second")); // no change: no revision
+    await service.update(ann.id, post.id, edit("v3", "third"));
+
+    const revisions = await service.listRevisions(ann.id, post.id);
+    expect(revisions.map((r) => r.title)).toEqual(["v2", "v1"]);
+  });
+
+  it("restores a revision and keeps the version it replaced", async () => {
+    const post = await service.createDraft(ann.id, edit("Draft A", "alpha"));
+    await service.update(ann.id, post.id, edit("Draft B", "beta"));
+    const [old] = await service.listRevisions(ann.id, post.id);
+
+    const restored = await service.restoreRevision(ann.id, post.id, old.id);
+    expect(restored).toMatchObject({ title: "Draft A", contentMd: "alpha" });
+    expect((await service.listRevisions(ann.id, post.id))[0]).toMatchObject({
+      title: "Draft B",
+    });
+  });
+
+  it("hides another author's revisions", async () => {
+    const post = await service.createDraft(ann.id, edit("Mine", "x"));
+    await service.update(ann.id, post.id, edit("Mine 2", "y"));
+    const [rev] = await service.listRevisions(ann.id, post.id);
+    await expectPostError(service.listRevisions(bob.id, post.id), "NOT_FOUND");
+    await expectPostError(
+      service.restoreRevision(bob.id, post.id, rev.id),
+      "NOT_FOUND",
+    );
+  });
+
+  it("keeps only the newest 20 revisions", async () => {
+    const post = await service.createDraft(ann.id, edit("t0", "c0"));
+    for (let i = 1; i <= 23; i++) {
+      await service.update(ann.id, post.id, edit(`t${i}`, `c${i}`));
+    }
+    const revisions = await service.listRevisions(ann.id, post.id);
+    expect(revisions).toHaveLength(20);
+    expect(revisions[0].title).toBe("t22");
+  });
+});

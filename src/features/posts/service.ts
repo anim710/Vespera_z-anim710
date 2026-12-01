@@ -8,12 +8,14 @@ import {
   findAuthor,
   findOwnedPost,
   findPublishedByAuthorAndSlug,
+  findRevision,
   findTagNames,
   findTagNamesForPosts,
   listFeatured,
   insertPost,
   listPostsByAuthor,
   listPublished,
+  listRevisions,
   listTop,
   listSitemapEntries,
   searchPeople,
@@ -21,6 +23,7 @@ import {
   searchTags,
   type PostRow,
   replacePostTags,
+  saveRevision,
   updateOwnedPost,
 } from "./repository";
 import {
@@ -118,10 +121,47 @@ export function createPostService({ db }: { db: PostgresJsDatabase }) {
       const data = parseInput(input);
       const fields = await renderFields(data);
       return db.transaction(async (tx) => {
+        const current = await findOwnedPost(tx, postId, authorId);
+        if (!current) throw notFound();
+        // Keep the version being replaced, but only when something changed.
+        if (
+          current.title !== fields.title ||
+          current.contentMd !== fields.contentMd
+        ) {
+          await saveRevision(tx, {
+            postId,
+            title: current.title,
+            contentMd: current.contentMd,
+          });
+        }
         const post = await updateOwnedPost(tx, postId, authorId, fields);
         if (!post) throw notFound();
         await replacePostTags(tx, post.id, data.tags);
         return withTags(tx, post);
+      });
+    },
+
+    async listRevisions(authorId: string, postId: string) {
+      assertPostId(postId);
+      if (!(await findOwnedPost(db, postId, authorId))) throw notFound();
+      return listRevisions(db, postId);
+    },
+
+    /** Restoring is a normal save, so the replaced version is kept too. */
+    async restoreRevision(
+      authorId: string,
+      postId: string,
+      revisionId: string,
+    ) {
+      assertPostId(postId);
+      assertPostId(revisionId);
+      if (!(await findOwnedPost(db, postId, authorId))) throw notFound();
+      const revision = await findRevision(db, postId, revisionId);
+      if (!revision) throw notFound();
+      return this.update(authorId, postId, {
+        title: revision.title,
+        contentMd: revision.contentMd,
+        tags: await findTagNames(db, postId),
       });
     },
 
