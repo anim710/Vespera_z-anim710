@@ -23,18 +23,19 @@ In development, verification and password-reset emails are printed to the server
 
 ## Scripts
 
-| Command               | What it does                              |
-| --------------------- | ----------------------------------------- |
-| `npm run dev`         | Dev server                                |
-| `npm run build`       | Production build                          |
-| `npm run lint`        | ESLint                                    |
-| `npm run typecheck`   | Generate route types, then `tsc`          |
-| `npm test`            | Unit tests (Vitest)                       |
-| `npm run test:int`    | Integration tests (real Postgres, Docker) |
-| `npm run db:generate` | Create a migration from schema changes    |
-| `npm run db:migrate`  | Apply migrations                          |
-| `npm run db:seed`     | Demo data for local development           |
-| `npm run format`      | Prettier (runs on commit via Husky too)   |
+| Command                          | What it does                                     |
+| -------------------------------- | ------------------------------------------------ |
+| `npm run dev`                    | Dev server                                       |
+| `npm run build`                  | Production build                                 |
+| `npm run lint`                   | ESLint                                           |
+| `npm run typecheck`              | Generate route types, then `tsc`                 |
+| `npm test`                       | Unit tests (Vitest)                              |
+| `npm run test:int`               | Integration tests (real Postgres, Docker)        |
+| `npm run db:generate`            | Create a migration from schema changes           |
+| `npm run db:migrate`             | Apply migrations                                 |
+| `npm run db:seed`                | Demo data for local development                  |
+| `npm run admin:grant -- <email>` | Make an existing user an admin (the only way to) |
+| `npm run format`                 | Prettier (runs on commit via Husky too)          |
 
 ## Status
 
