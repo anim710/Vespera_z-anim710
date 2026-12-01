@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useActionState, useRef, useState, useTransition } from "react";
+import { useActionState, useId, useRef, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -32,6 +32,9 @@ function FieldError({ messages }: { messages?: string[] }) {
 export function PostEditor({ post }: { post?: EditablePost }) {
   // Controlled on purpose: React 19 resets uncontrolled fields after a form
   // action, which would snap the editor back to the originally loaded text.
+  // Unique per instance: Next keeps the previous page mounted (hidden), so a
+  // fixed id="title" would make the label point at the hidden form's field.
+  const uid = useId();
   const [title, setTitle] = useState(post?.title ?? "");
   const [tags, setTags] = useState(post?.tags.join(", ") ?? "");
   const [seriesName, setSeriesName] = useState(post?.series ?? "");
@@ -68,9 +71,9 @@ export function PostEditor({ post }: { post?: EditablePost }) {
       {post && <input type="hidden" name="postId" value={post.id} />}
 
       <div className="grid gap-1.5">
-        <Label htmlFor="title">Title</Label>
+        <Label htmlFor={`${uid}-title`}>Title</Label>
         <Input
-          id="title"
+          id={`${uid}-title`}
           name="title"
           value={title}
           onChange={(e) => setTitle(e.target.value)}
@@ -114,9 +117,9 @@ export function PostEditor({ post }: { post?: EditablePost }) {
       </div>
 
       <div className="grid gap-1.5">
-        <Label htmlFor="series">Series (optional)</Label>
+        <Label htmlFor={`${uid}-series`}>Series (optional)</Label>
         <Input
-          id="series"
+          id={`${uid}-series`}
           name="series"
           value={seriesName}
           onChange={(e) => setSeriesName(e.target.value)}
@@ -127,9 +130,11 @@ export function PostEditor({ post }: { post?: EditablePost }) {
       </div>
 
       <div className="grid gap-1.5">
-        <Label htmlFor="tags">Tags (up to {MAX_TAGS}, comma-separated)</Label>
+        <Label htmlFor={`${uid}-tags`}>
+          Tags (up to {MAX_TAGS}, comma-separated)
+        </Label>
         <Input
-          id="tags"
+          id={`${uid}-tags`}
           name="tags"
           value={tags}
           onChange={(e) => setTags(e.target.value)}
@@ -140,7 +145,7 @@ export function PostEditor({ post }: { post?: EditablePost }) {
 
       <div className="grid gap-1.5">
         <div className="flex items-center justify-between">
-          <Label htmlFor="contentMd">Content (Markdown)</Label>
+          <Label htmlFor={`${uid}-contentMd`}>Content (Markdown)</Label>
           <div className="flex items-center gap-1">
             <ImageUploadButton
               label="Insert image"
@@ -173,7 +178,7 @@ export function PostEditor({ post }: { post?: EditablePost }) {
         {/* Kept mounted while previewing so its value is always submitted. */}
         <Textarea
           ref={contentRef}
-          id="contentMd"
+          id={`${uid}-contentMd`}
           name="contentMd"
           value={content}
           onChange={(e) => setContent(e.target.value)}

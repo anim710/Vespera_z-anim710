@@ -236,10 +236,11 @@ test("an author restores an earlier version from the history", async ({
   await page.getByLabel("Content (Markdown)").fill("Original text");
   await page.getByRole("button", { name: "Save draft" }).click();
   await expect(page).toHaveURL(/\/posts\/.+\/edit$/);
-  // The URL changes before the edit page renders; don't type into the old form.
   await expect(page.getByRole("heading", { name: "Edit post" })).toBeVisible();
+  // Next keeps the /new page mounted but hidden: act on the visible editor.
+  const titleField = page.getByLabel("Title").filter({ visible: true });
 
-  await page.getByLabel("Title").fill("Changed title");
+  await titleField.fill("Changed title");
   await page.getByRole("button", { name: "Save draft" }).click();
   await expect(page.getByText("Changes saved.")).toBeVisible();
   await page.reload();
@@ -247,7 +248,7 @@ test("an author restores an earlier version from the history", async ({
   const history = page.getByRole("region", { name: "History" });
   await expect(history.getByText("Original title")).toBeVisible();
   await history.getByRole("button", { name: "Restore" }).click();
-  await expect(page.getByLabel("Title")).toHaveValue("Original title");
+  await expect(titleField).toHaveValue("Original title");
 });
 
 test("a scheduled post waits on the dashboard and stays off the feed", async ({

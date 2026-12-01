@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -28,12 +28,13 @@ export function ProfileForm({ profile }: { profile: Profile }) {
     {},
   );
 
+  const uid = useId();
   return (
     <form action={formAction} className="grid gap-4">
       <div className="grid gap-1.5">
-        <Label htmlFor="name">Display name</Label>
+        <Label htmlFor={`${uid}-name`}>Display name</Label>
         <Input
-          id="name"
+          id={`${uid}-name`}
           name="name"
           value={name}
           onChange={(e) => setName(e.target.value)}
@@ -43,9 +44,9 @@ export function ProfileForm({ profile }: { profile: Profile }) {
         <FieldError messages={state.fieldErrors?.name} />
       </div>
       <div className="grid gap-1.5">
-        <Label htmlFor="bio">Bio</Label>
+        <Label htmlFor={`${uid}-bio`}>Bio</Label>
         <Textarea
-          id="bio"
+          id={`${uid}-bio`}
           name="bio"
           value={bio}
           onChange={(e) => setBio(e.target.value)}
@@ -56,9 +57,9 @@ export function ProfileForm({ profile }: { profile: Profile }) {
         <FieldError messages={state.fieldErrors?.bio} />
       </div>
       <div className="grid gap-1.5">
-        <Label htmlFor="website">Website</Label>
+        <Label htmlFor={`${uid}-website`}>Website</Label>
         <Input
-          id="website"
+          id={`${uid}-website`}
           name="website"
           type="url"
           value={website}
