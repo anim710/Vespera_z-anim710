@@ -243,6 +243,10 @@ export function createPostService({
       }
       const post = await findOwnedPost(db, postId, authorId);
       if (!post) throw notFound();
+      // Archived = taken down by a moderator (reports): it stays down.
+      if (post.status === "archived") {
+        throw new PostError("INVALID", "A moderator removed this post");
+      }
       if (!post.contentMd.trim()) {
         throw new PostError("INVALID", "Write something before publishing", {
           contentMd: ["Post is empty"],

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useActionState, useState } from "react";
+import { ReportButton } from "@/features/reports/components/report-button";
 import { formatDate } from "@/lib/format";
 import { type CommentState, commentAction } from "../actions";
 import type { CommentNode } from "../tree";
@@ -97,6 +98,9 @@ function CommentItem({
               )}
               {(isAuthor || viewer.canModerate) && (
                 <DeleteButton commentId={node.id} />
+              )}
+              {!isAuthor && (
+                <ReportButton target="comment" targetId={node.id} />
               )}
             </div>
           )}

@@ -390,3 +390,65 @@ export const postViews = pgTable(
   },
   (t) => [primaryKey({ columns: [t.postId, t.day] })],
 );
+
+export const REPORT_REASONS = [
+  "spam",
+  "harassment",
+  "inappropriate",
+  "other",
+] as const;
+export const REPORT_STATUSES = ["open", "removed", "dismissed"] as const;
+
+/** A reader flags a post or a comment; moderators work the open queue. */
+export const reports = pgTable(
+  "reports",
+  {
+    id: id(),
+    reporterId: uuid("reporter_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    // Exactly one target (reports_one_target); the report goes with its target.
+    postId: uuid("post_id").references(() => posts.id, { onDelete: "cascade" }),
+    commentId: uuid("comment_id").references(() => comments.id, {
+      onDelete: "cascade",
+    }),
+    reason: text("reason", { enum: REPORT_REASONS }).notNull(),
+    details: text("details").notNull().default(""),
+    status: text("status", { enum: REPORT_STATUSES }).notNull().default("open"),
+    resolvedBy: uuid("resolved_by").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    resolvedAt: timestamp("resolved_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    // One report per person per target (NULLs are distinct, so each index covers one kind).
+    uniqueIndex("reports_reporter_post_unique").on(t.reporterId, t.postId),
+    uniqueIndex("reports_reporter_comment_unique").on(
+      t.reporterId,
+      t.commentId,
+    ),
+    // Resolving a target's reports, and cascading deletes from posts/comments.
+    index("reports_post_idx").on(t.postId),
+    index("reports_comment_idx").on(t.commentId),
+    // The moderation queue: oldest open first.
+    index("reports_open_idx")
+      .on(t.createdAt)
+      .where(sql`${t.status} = 'open'`),
+    check(
+      "reports_one_target",
+      sql`(${t.postId} is null) <> (${t.commentId} is null)`,
+    ),
+    check(
+      "reports_reason_valid",
+      sql`${t.reason} in ('spam', 'harassment', 'inappropriate', 'other')`,
+    ),
+    check(
+      "reports_status_valid",
+      sql`${t.status} in ('open', 'removed', 'dismissed')`,
+    ),
+    check("reports_details_length", sql`char_length(${t.details}) <= 500`),
+  ],
+);

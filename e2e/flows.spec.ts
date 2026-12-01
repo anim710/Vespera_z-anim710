@@ -337,3 +337,43 @@ test("authors see views, reactions and comments on their stats page", async ({
     expect(cells[2]).toBe("1"); // reactions
   }).toPass({ timeout: 10_000 });
 });
+
+test("a reader reports a post and a moderator takes it down", async ({
+  page,
+  request,
+}) => {
+  const writer = await createVerifiedUser(request, "spammer");
+  const reader = await createVerifiedUser(request, "flagger");
+  const moderator = await createVerifiedUser(request, "moddy");
+  await sql`update users set role = 'moderator' where email = ${moderator.email}`;
+
+  await signIn(page, writer.email);
+  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+  const title = `Cheap pills ${Date.now()}`;
+  await page.goto("/new");
+  await page.getByLabel("Title").fill(title);
+  await page.getByLabel("Content (Markdown)").fill("Buy now!");
+  await page.getByRole("button", { name: "Publish" }).click();
+  await expect(page.getByRole("heading", { name: title })).toBeVisible();
+  const postUrl = page.url();
+
+  await page.context().clearCookies();
+  await signIn(page, reader.email);
+  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+  await page.goto(postUrl);
+  await page.getByText("Report", { exact: true }).click();
+  await page.getByLabel("Spam or advertising").check();
+  await page.getByRole("button", { name: "Send report" }).click();
+  await expect(page.getByText("A moderator will take a look")).toBeVisible();
+
+  await page.context().clearCookies();
+  await signIn(page, moderator.email);
+  await page.getByRole("link", { name: "Moderation" }).click();
+  const item = page.getByRole("listitem").filter({ hasText: title });
+  await expect(item).toContainText("Spam");
+  await item.getByRole("button", { name: "Remove post" }).click();
+  await expect(page.getByRole("link", { name: title })).toHaveCount(0);
+
+  await page.goto(postUrl);
+  await expect(page.getByRole("heading", { name: title })).toHaveCount(0);
+});

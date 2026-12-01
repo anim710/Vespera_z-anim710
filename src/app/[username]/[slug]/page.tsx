@@ -6,8 +6,10 @@ import { after } from "next/server";
 import { cache, Suspense } from "react";
 import { CommentSection } from "@/features/comments/components/comment-section";
 import { EngagementBar } from "@/features/engagement/components/engagement-bar";
+import { ReportButton } from "@/features/reports/components/report-button";
 import { formatDate } from "@/lib/format";
 import { postService } from "@/lib/posts";
+import { getSessionUser } from "@/lib/session";
 import { statsService } from "@/lib/stats";
 import { siteUrl } from "@/lib/site";
 
@@ -39,6 +41,19 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       }),
     },
   };
+}
+
+/** Signed-in readers can flag a post; authors can't flag their own. */
+async function PostReport({
+  postId,
+  authorUsername,
+}: {
+  postId: string;
+  authorUsername: string;
+}) {
+  const user = await getSessionUser();
+  if (!user || user.username === authorUsername) return null;
+  return <ReportButton target="post" targetId={postId} />;
 }
 
 async function PostView({ params }: Pick<Props, "params">) {
@@ -145,6 +160,9 @@ async function PostView({ params }: Pick<Props, "params">) {
       )}
       <Suspense fallback={null}>
         <EngagementBar postId={post.id} />
+      </Suspense>
+      <Suspense fallback={null}>
+        <PostReport postId={post.id} authorUsername={post.author.username} />
       </Suspense>
       <Suspense
         fallback={<p className="text-muted-foreground">Loading comments…</p>}

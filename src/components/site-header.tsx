@@ -55,6 +55,11 @@ export async function SiteHeader() {
           <Button asChild variant="ghost" size="sm">
             <Link href="/settings">Settings</Link>
           </Button>
+          {(user.role === "moderator" || user.role === "admin") && (
+            <Button asChild variant="ghost" size="sm">
+              <Link href="/moderation">Moderation</Link>
+            </Button>
+          )}
           {user.role === "admin" && (
             <Button asChild variant="ghost" size="sm">
               <Link href="/admin">Admin</Link>
