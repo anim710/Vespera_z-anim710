@@ -32,9 +32,22 @@ const envSchema = z
 
 export type Env = z.infer<typeof envSchema>;
 
+/**
+ * Vercel gives every preview its own URL, so a fixed BETTER_AUTH_URL can't fit
+ * them all. When unset, use the URL Vercel exposes for this deployment.
+ */
+function withVercelUrl(source: Record<string, string | undefined>) {
+  if (source.BETTER_AUTH_URL || !source.VERCEL_ENV) return source;
+  const host =
+    source.VERCEL_ENV === "production"
+      ? source.VERCEL_PROJECT_PRODUCTION_URL
+      : source.VERCEL_URL;
+  return host ? { ...source, BETTER_AUTH_URL: `https://${host}` } : source;
+}
+
 /** Validates config; the error lists bad variable names, never their values. */
 export function parseEnv(source: Record<string, string | undefined>): Env {
-  const result = envSchema.safeParse(source);
+  const result = envSchema.safeParse(withVercelUrl(source));
   if (!result.success) {
     throw new Error(
       `Invalid environment configuration:\n${z.prettifyError(result.error)}`,

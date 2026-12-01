@@ -46,3 +46,38 @@ describe("parseEnv", () => {
     );
   });
 });
+
+describe("parseEnv on Vercel", () => {
+  const withoutUrl = { ...valid, BETTER_AUTH_URL: undefined };
+
+  it("prefers an explicit BETTER_AUTH_URL", () => {
+    expect(
+      parseEnv({ ...valid, VERCEL_ENV: "preview", VERCEL_URL: "x.vercel.app" })
+        .BETTER_AUTH_URL,
+    ).toBe(valid.BETTER_AUTH_URL);
+  });
+
+  it("uses the production domain on production deploys", () => {
+    const env = parseEnv({
+      ...withoutUrl,
+      VERCEL_ENV: "production",
+      VERCEL_URL: "vespara-abc123.vercel.app",
+      VERCEL_PROJECT_PRODUCTION_URL: "vespara.vercel.app",
+    });
+    expect(env.BETTER_AUTH_URL).toBe("https://vespara.vercel.app");
+  });
+
+  it("uses the deployment's own URL on preview deploys", () => {
+    const env = parseEnv({
+      ...withoutUrl,
+      VERCEL_ENV: "preview",
+      VERCEL_URL: "vespara-git-feat-x.vercel.app",
+      VERCEL_PROJECT_PRODUCTION_URL: "vespara.vercel.app",
+    });
+    expect(env.BETTER_AUTH_URL).toBe("https://vespara-git-feat-x.vercel.app");
+  });
+
+  it("still requires BETTER_AUTH_URL off Vercel", () => {
+    expect(() => parseEnv(withoutUrl)).toThrow(/BETTER_AUTH_URL/);
+  });
+});

@@ -9,6 +9,12 @@ export default defineConfig({
   dialect: "postgresql",
   schema: "./src/db/schema.ts",
   out: "./drizzle",
-  dbCredentials: { url: databaseUrl.parse(process.env.DATABASE_URL) },
+  // Migrations use a direct connection when one exists (Neon sets
+  // DATABASE_URL_UNPOOLED); the pooled URL is meant for the app's queries.
+  dbCredentials: {
+    url: databaseUrl.parse(
+      process.env.DATABASE_URL_UNPOOLED ?? process.env.DATABASE_URL,
+    ),
+  },
   strict: true,
 });

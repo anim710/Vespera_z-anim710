@@ -38,6 +38,31 @@ In development, verification and password-reset emails are printed to the server
 | `npm run admin:grant -- <email>` | Make an existing user an admin (the only way to) |
 | `npm run format`                 | Prettier (runs on commit via Husky too)          |
 
+## Deploy (Vercel + Neon, free tiers)
+
+1. **Vercel:** sign in at vercel.com with GitHub → _Add New Project_ → import this
+   repository. Keep the detected Next.js settings; `vercel.json` already runs
+   `npm run db:migrate && npm run build` on every deploy.
+2. **Neon:** in the Vercel project, open _Storage_ → _Create Database_ → **Neon**
+   (Postgres). Enable a database branch for preview deployments. This sets
+   `DATABASE_URL` (pooled, used by the app) and `DATABASE_URL_UNPOOLED` (direct,
+   used by migrations).
+3. **Environment variables** (_Settings → Environment Variables_, all environments):
+   - `BETTER_AUTH_SECRET`: generate with
+     `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`
+   - `EMAIL_TRANSPORT=console` — until Resend is set up; verification links then
+     appear in Vercel's function logs instead of being emailed.
+   - `BETTER_AUTH_URL` only once you add a custom domain; without it, previews and
+     production use their Vercel URLs automatically.
+4. **Redeploy**, then make yourself admin from your machine against the
+   production database (copy `DATABASE_URL_UNPOOLED` from Vercel):
+   `DATABASE_URL="…" npm run admin:grant -- you@example.com`
+5. **GitHub sign-in (optional):** create an OAuth app with callback
+   `https://<your-domain>/api/auth/callback/github` and add `GITHUB_CLIENT_ID` /
+   `GITHUB_CLIENT_SECRET`.
+
+Vercel's free Hobby plan is for non-commercial use; revisit if Vespara earns money.
+
 ## Status
 
 MVP features in place: accounts (email + GitHub), Markdown posts, feeds, tags,
