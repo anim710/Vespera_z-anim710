@@ -62,7 +62,11 @@ function withVercelUrl(source: Record<string, string | undefined>) {
 
 /** Validates config; the error lists bad variable names, never their values. */
 export function parseEnv(source: Record<string, string | undefined>): Env {
-  const result = envSchema.safeParse(withVercelUrl(source));
+  // Empty means unset, so a blank variable can switch an integration off.
+  const set = Object.fromEntries(
+    Object.entries(source).filter(([, value]) => value !== ""),
+  );
+  const result = envSchema.safeParse(withVercelUrl(set));
   if (!result.success) {
     throw new Error(
       `Invalid environment configuration:\n${z.prettifyError(result.error)}`,

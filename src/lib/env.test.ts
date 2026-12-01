@@ -47,6 +47,17 @@ describe("parseEnv", () => {
   });
 });
 
+describe("parseEnv with empty values", () => {
+  it("treats an empty variable as unset, so an integration can be switched off", () => {
+    const env = parseEnv({
+      ...valid,
+      NEXT_PUBLIC_TURNSTILE_SITE_KEY: "",
+      TURNSTILE_SECRET_KEY: "",
+    });
+    expect(env.TURNSTILE_SECRET_KEY).toBeUndefined();
+  });
+});
+
 describe("parseEnv on Vercel", () => {
   const withoutUrl = { ...valid, BETTER_AUTH_URL: undefined };
 

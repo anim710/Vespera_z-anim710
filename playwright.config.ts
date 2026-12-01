@@ -25,6 +25,9 @@ export default defineConfig({
         process.env.BETTER_AUTH_SECRET ?? "e2e-only-secret-not-for-production",
       // Production refuses to email without Resend; print to the log instead.
       EMAIL_TRANSPORT: "console",
+      // Tests never call Cloudflare; blank keys switch Turnstile off.
+      NEXT_PUBLIC_TURNSTILE_SITE_KEY: "",
+      TURNSTILE_SECRET_KEY: "",
     },
   },
 });

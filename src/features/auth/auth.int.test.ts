@@ -131,3 +131,58 @@ describe("banned accounts", () => {
       .where(eq(users.email, "ann@example.com"));
   });
 });
+
+describe("Turnstile captcha", () => {
+  let captchaAuth: ReturnType<typeof createAuth>;
+
+  beforeAll(() => {
+    captchaAuth = createAuth({
+      db,
+      env: parseEnv({
+        NODE_ENV: "test",
+        DATABASE_URL: testDb.url,
+        BETTER_AUTH_SECRET: "test-secret-".padEnd(32, "x"),
+        BETTER_AUTH_URL: "http://localhost:3000",
+        NEXT_PUBLIC_TURNSTILE_SITE_KEY: "site-key",
+        TURNSTILE_SECRET_KEY: "secret-key",
+      }),
+      sendEmail: async () => {},
+    });
+  });
+
+  // Requests without a token are refused before Cloudflare is ever called.
+  function post(path: string, body: object) {
+    return captchaAuth.handler(
+      new Request(`http://localhost:3000/api/auth${path}`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(body),
+      }),
+    );
+  }
+
+  it("refuses sign-up and password reset without a captcha token", async () => {
+    const signUp = await post("/sign-up/email", {
+      name: "Bot",
+      email: "bot@example.com",
+      password: PASSWORD,
+    });
+    expect(signUp.status).toBe(400);
+    expect(
+      await db.select().from(users).where(eq(users.email, "bot@example.com")),
+    ).toHaveLength(0);
+
+    const reset = await post("/request-password-reset", {
+      email: "bot@example.com",
+    });
+    expect(reset.status).toBe(400);
+  });
+
+  it("leaves sign-in alone", async () => {
+    const signIn = await post("/sign-in/email", {
+      email: "nobody@example.com",
+      password: PASSWORD,
+    });
+    expect(signIn.status).toBe(401);
+  });
+});

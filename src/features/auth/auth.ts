@@ -1,6 +1,7 @@
 import { hash, verify } from "@node-rs/argon2";
 import { betterAuth } from "better-auth";
 import { APIError } from "better-auth/api";
+import { captcha } from "better-auth/plugins/captcha";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { eq } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
@@ -32,6 +33,16 @@ export function createAuth({ db, env, sendEmail }: AuthDeps) {
   return betterAuth({
     secret: env.BETTER_AUTH_SECRET,
     baseURL: env.BETTER_AUTH_URL,
+    // Sign-in stays captcha-free; it already has a tight rate limit.
+    plugins: env.TURNSTILE_SECRET_KEY
+      ? [
+          captcha({
+            provider: "cloudflare-turnstile",
+            secretKey: env.TURNSTILE_SECRET_KEY,
+            endpoints: ["/sign-up/email", "/request-password-reset"],
+          }),
+        ]
+      : [],
     database: drizzleAdapter(db, {
       provider: "pg",
       schema: {
