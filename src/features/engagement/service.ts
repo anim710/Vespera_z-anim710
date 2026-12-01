@@ -2,14 +2,21 @@ import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import { z } from "zod";
 import { REACTION_TYPES } from "@/db/schema";
 import { findTagNamesForPosts } from "@/features/posts/repository";
+import { normalizeTag } from "@/features/posts/schemas";
 import {
   countReactions,
+  findActiveUserId,
+  findTagId,
+  isFollowing,
+  isFollowingTagId,
   findOwnReactions,
   hasBookmark,
   isPublished,
   listBookmarkedPosts,
   toggleBookmarkRow,
+  toggleFollowRow,
   toggleReactionRow,
+  toggleTagFollowRow,
 } from "./repository";
 
 export type ReactionType = (typeof REACTION_TYPES)[number];
@@ -64,6 +71,31 @@ export function createEngagementService({ db }: { db: PostgresJsDatabase }) {
         mine: viewerId ? await findOwnReactions(db, postId, viewerId) : [],
         bookmarked: viewerId ? await hasBookmark(db, postId, viewerId) : false,
       };
+    },
+
+    async toggleFollowUser(userId: string, username: string) {
+      const followeeId = await findActiveUserId(db, username);
+      if (!followeeId) throw new EngagementError("NOT_FOUND", "User not found");
+      if (followeeId === userId) {
+        throw new EngagementError("INVALID", "You can't follow yourself");
+      }
+      return toggleFollowRow(db, { followerId: userId, followeeId });
+    },
+
+    async isFollowingUser(userId: string, username: string) {
+      const followeeId = await findActiveUserId(db, username);
+      return followeeId ? isFollowing(db, userId, followeeId) : false;
+    },
+
+    async toggleFollowTag(userId: string, rawTag: string) {
+      const tagId = await findTagId(db, normalizeTag(rawTag));
+      if (!tagId) throw new EngagementError("NOT_FOUND", "Tag not found");
+      return toggleTagFollowRow(db, { userId, tagId });
+    },
+
+    async isFollowingTag(userId: string, rawTag: string) {
+      const tagId = await findTagId(db, normalizeTag(rawTag));
+      return tagId ? isFollowingTagId(db, userId, tagId) : false;
     },
 
     async listBookmarks(userId: string) {

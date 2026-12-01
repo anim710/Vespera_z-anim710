@@ -2,7 +2,9 @@ import {
   and,
   asc,
   desc,
+  count,
   eq,
+  gte,
   ilike,
   inArray,
   like,
@@ -11,7 +13,15 @@ import {
   sql,
 } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
-import { postTags, posts, tags, users } from "@/db/schema";
+import {
+  follows,
+  postTags,
+  posts,
+  reactions,
+  tagFollows,
+  tags,
+  users,
+} from "@/db/schema";
 import { escapeLike } from "@/lib/like";
 import type { FeedCursor } from "./cursor";
 
@@ -147,6 +157,8 @@ export type FeedQuery = {
   limit: number;
   tag?: string;
   username?: string;
+  /** Only posts by people, or with tags, this user follows. */
+  followedBy?: string;
 };
 
 /** What a feed card shows. */
@@ -163,7 +175,7 @@ const feedColumns = {
 /** Published posts, newest first; served by posts_feed_idx. */
 export async function listPublished(
   db: Executor,
-  { cursor, limit, tag, username }: FeedQuery,
+  { cursor, limit, tag, username, followedBy }: FeedQuery,
 ) {
   const conditions: SQL[] = [eq(posts.status, "published")];
   if (cursor) {
@@ -174,6 +186,28 @@ export async function listPublished(
     );
   }
   if (username) conditions.push(eq(users.username, username));
+  if (followedBy) {
+    // Two IN subqueries joined by OR, so a post matching both shows once.
+    conditions.push(
+      or(
+        inArray(
+          posts.authorId,
+          db
+            .select({ id: follows.followeeId })
+            .from(follows)
+            .where(eq(follows.followerId, followedBy)),
+        ),
+        inArray(
+          posts.id,
+          db
+            .select({ id: postTags.postId })
+            .from(postTags)
+            .innerJoin(tagFollows, eq(tagFollows.tagId, postTags.tagId))
+            .where(eq(tagFollows.userId, followedBy)),
+        ),
+      )!,
+    );
+  }
   if (tag) {
     conditions.push(
       inArray(
@@ -318,5 +352,19 @@ export async function listFeatured(db: Executor, limit: number) {
       and(eq(posts.status, "published"), sql`${posts.featuredAt} is not null`),
     )
     .orderBy(desc(posts.featuredAt))
+    .limit(limit);
+}
+
+// shortcut: top 20 of the last 7 days, counted live; move to a precomputed
+// score (post_stats) when traffic makes this query slow.
+export async function listTop(db: Executor, since: Date, limit: number) {
+  return db
+    .select(feedColumns)
+    .from(posts)
+    .innerJoin(users, eq(users.id, posts.authorId))
+    .leftJoin(reactions, eq(reactions.postId, posts.id))
+    .where(and(eq(posts.status, "published"), gte(posts.publishedAt, since)))
+    .groupBy(posts.id, users.id)
+    .orderBy(desc(count(reactions.postId)), desc(posts.publishedAt))
     .limit(limit);
 }

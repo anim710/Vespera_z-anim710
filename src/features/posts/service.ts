@@ -14,6 +14,7 @@ import {
   insertPost,
   listPostsByAuthor,
   listPublished,
+  listTop,
   listSitemapEntries,
   searchPeople,
   searchPosts,
@@ -31,6 +32,8 @@ import {
 
 export const FEED_PAGE_SIZE = 20;
 const FEATURED_LIMIT = 3;
+const TOP_LIMIT = 20;
+const TOP_WINDOW_MS = 7 * 86_400_000;
 const SEARCH_MAX_CHARS = 100;
 const SEARCH_POST_LIMIT = 20;
 const SEARCH_TAG_LIMIT = 10;
@@ -40,6 +43,7 @@ export type FeedRequest = {
   cursor?: string;
   tag?: string;
   username?: string;
+  followedBy?: string;
   limit?: number;
 };
 import { generatePostSlug } from "./slug";
@@ -177,6 +181,7 @@ export function createPostService({ db }: { db: PostgresJsDatabase }) {
       cursor,
       tag,
       username,
+      followedBy,
       limit = FEED_PAGE_SIZE,
     }: FeedRequest) {
       // One extra row tells us whether another page exists, without a COUNT.
@@ -185,6 +190,7 @@ export function createPostService({ db }: { db: PostgresJsDatabase }) {
         limit: limit + 1,
         tag: tag === undefined ? undefined : normalizeTag(tag) || "-",
         username,
+        followedBy,
       });
       const page = rows.slice(0, limit);
       const tagsByPost = await findTagNamesForPosts(
@@ -199,6 +205,16 @@ export function createPostService({ db }: { db: PostgresJsDatabase }) {
             ? encodeCursor({ publishedAt: last.publishedAt, id: last.id })
             : null,
       };
+    },
+
+    async listTop() {
+      const since = new Date(Date.now() - TOP_WINDOW_MS);
+      const rows = await listTop(db, since, TOP_LIMIT);
+      const tagsByPost = await findTagNamesForPosts(
+        db,
+        rows.map((p) => p.id),
+      );
+      return rows.map((p) => ({ ...p, tags: tagsByPost.get(p.id) ?? [] }));
     },
 
     async listFeatured() {
