@@ -452,3 +452,57 @@ export const reports = pgTable(
     check("reports_details_length", sql`char_length(${t.details}) <= 500`),
   ],
 );
+
+export const NOTIFICATION_TYPES = [
+  "comment",
+  "reply",
+  "reaction",
+  "follow",
+] as const;
+
+/** In-app notifications: someone did something to your post, comment or profile. */
+export const notifications = pgTable(
+  "notifications",
+  {
+    id: id(),
+    // Recipient.
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    actorId: uuid("actor_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    type: text("type", { enum: NOTIFICATION_TYPES }).notNull(),
+    postId: uuid("post_id").references(() => posts.id, { onDelete: "cascade" }),
+    commentId: uuid("comment_id").references(() => comments.id, {
+      onDelete: "cascade",
+    }),
+    readAt: timestamp("read_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    // The bell: newest first per user, and a cheap unread count.
+    index("notifications_user_created_idx").on(t.userId, t.createdAt.desc()),
+    index("notifications_unread_idx")
+      .on(t.userId)
+      .where(sql`${t.readAt} is null`),
+    // Toggling a reaction or a follow off and on again doesn't notify twice.
+    uniqueIndex("notifications_reaction_once")
+      .on(t.userId, t.actorId, t.postId)
+      .where(sql`${t.type} = 'reaction'`),
+    uniqueIndex("notifications_follow_once")
+      .on(t.userId, t.actorId)
+      .where(sql`${t.type} = 'follow'`),
+    // Cascading deletes from users, posts and comments.
+    index("notifications_actor_idx").on(t.actorId),
+    index("notifications_post_idx").on(t.postId),
+    index("notifications_comment_idx").on(t.commentId),
+    check(
+      "notifications_type_valid",
+      sql`${t.type} in ('comment', 'reply', 'reaction', 'follow')`,
+    ),
+    check("notifications_not_self", sql`${t.userId} <> ${t.actorId}`),
+  ],
+);

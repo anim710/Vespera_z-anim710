@@ -1,4 +1,5 @@
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
+import { findPostAuthorId, notify } from "@/features/notifications/repository";
 import { z } from "zod";
 import { REACTION_TYPES } from "@/db/schema";
 import { findTagNamesForPosts, isPostLive } from "@/features/posts/repository";
@@ -51,7 +52,23 @@ export function createEngagementService({ db }: { db: PostgresJsDatabase }) {
       if (!parsed.success)
         throw new EngagementError("INVALID", "Unknown reaction");
       await requirePublished(postId);
-      return toggleReactionRow(db, { postId, userId, type: parsed.data });
+      return db.transaction(async (tx) => {
+        const added = await toggleReactionRow(tx, {
+          postId,
+          userId,
+          type: parsed.data,
+        });
+        const authorId = added ? await findPostAuthorId(tx, postId) : null;
+        if (authorId) {
+          await notify(tx, {
+            userId: authorId,
+            actorId: userId,
+            type: "reaction",
+            postId,
+          });
+        }
+        return added;
+      });
     },
 
     async toggleBookmark(userId: string, postId: string) {
@@ -78,7 +95,20 @@ export function createEngagementService({ db }: { db: PostgresJsDatabase }) {
       if (followeeId === userId) {
         throw new EngagementError("INVALID", "You can't follow yourself");
       }
-      return toggleFollowRow(db, { followerId: userId, followeeId });
+      return db.transaction(async (tx) => {
+        const added = await toggleFollowRow(tx, {
+          followerId: userId,
+          followeeId,
+        });
+        if (added) {
+          await notify(tx, {
+            userId: followeeId,
+            actorId: userId,
+            type: "follow",
+          });
+        }
+        return added;
+      });
     },
 
     async isFollowingUser(userId: string, username: string) {

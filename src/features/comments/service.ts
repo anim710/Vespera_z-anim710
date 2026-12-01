@@ -1,4 +1,5 @@
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
+import { findPostAuthorId, notify } from "@/features/notifications/repository";
 import { z } from "zod";
 import {
   findLiveComment,
@@ -62,20 +63,36 @@ export function createCommentService({ db }: { db: PostgresJsDatabase }) {
       if (!(await isPostLive(db, postId))) {
         throw new CommentError("NOT_FOUND", "Post not found");
       }
-      if (data.parentId) {
-        const parent = await findLiveComment(db, data.parentId);
-        if (parent?.postId !== postId) {
-          throw new CommentError(
-            "INVALID",
-            "You can only reply to a comment on this post",
-          );
-        }
+      const parent = data.parentId
+        ? await findLiveComment(db, data.parentId)
+        : null;
+      if (data.parentId && parent?.postId !== postId) {
+        throw new CommentError(
+          "INVALID",
+          "You can only reply to a comment on this post",
+        );
       }
-      return insertComment(db, {
-        postId,
-        authorId,
-        parentId: data.parentId ?? null,
-        body: data.body,
+      return db.transaction(async (tx) => {
+        const comment = await insertComment(tx, {
+          postId,
+          authorId,
+          parentId: data.parentId ?? null,
+          body: data.body,
+        });
+        // A reply tells the person replied to; a top-level comment tells the post's author.
+        const recipient = parent
+          ? parent.authorId
+          : await findPostAuthorId(tx, postId);
+        if (recipient) {
+          await notify(tx, {
+            userId: recipient,
+            actorId: authorId,
+            type: parent ? "reply" : "comment",
+            postId,
+            commentId: comment.id,
+          });
+        }
+        return comment;
       });
     },
 

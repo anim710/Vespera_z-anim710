@@ -377,3 +377,40 @@ test("a reader reports a post and a moderator takes it down", async ({
   await page.goto(postUrl);
   await expect(page.getByRole("heading", { name: title })).toHaveCount(0);
 });
+
+test("a comment lights up the writer's notification bell", async ({
+  page,
+  request,
+}) => {
+  const writer = await createVerifiedUser(request, "belled");
+  const reader = await createVerifiedUser(request, "ringer");
+
+  await signIn(page, writer.email);
+  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+  const title = `Ring me ${Date.now()}`;
+  await page.goto("/new");
+  await page.getByLabel("Title").fill(title);
+  await page.getByLabel("Content (Markdown)").fill("Say hi.");
+  await page.getByRole("button", { name: "Publish" }).click();
+  await expect(page.getByRole("heading", { name: title })).toBeVisible();
+  const postUrl = page.url();
+
+  await page.context().clearCookies();
+  await signIn(page, reader.email);
+  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+  await page.goto(postUrl);
+  await page.getByLabel("Post comment").fill("Hi there");
+  await page.getByRole("button", { name: "Post comment" }).click();
+  await expect(page.getByText("Hi there")).toBeVisible();
+
+  await page.context().clearCookies();
+  await signIn(page, writer.email);
+  await page.getByRole("link", { name: "Notifications, 1 unread" }).click();
+  await expect(page.getByRole("listitem").first()).toContainText(
+    `commented on ${title}`,
+  );
+  await page.getByRole("button", { name: "Mark all as read" }).click();
+  await expect(
+    page.getByRole("link", { name: "Notifications", exact: true }),
+  ).toBeVisible();
+});
