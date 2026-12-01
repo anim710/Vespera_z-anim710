@@ -31,6 +31,7 @@ export function PostEditor({ post }: { post?: EditablePost }) {
   const [title, setTitle] = useState(post?.title ?? "");
   const [tags, setTags] = useState(post?.tags.join(", ") ?? "");
   const [content, setContent] = useState(post?.contentMd ?? "");
+  const [scheduleLocal, setScheduleLocal] = useState("");
   const [tab, setTab] = useState<"write" | "preview">("write");
   const [previewHtml, setPreviewHtml] = useState("");
   const [previewing, startPreview] = useTransition();
@@ -149,14 +150,31 @@ export function PostEditor({ post }: { post?: EditablePost }) {
           {isPublished ? "Save changes" : "Save draft"}
         </Button>
         {!isPublished && (
-          <Button
-            type="submit"
-            name="intent"
-            value="publish"
-            disabled={pending}
-          >
-            Publish
-          </Button>
+          <>
+            <label className="flex items-center gap-2 text-sm text-muted-foreground">
+              Schedule for
+              <input
+                type="datetime-local"
+                value={scheduleLocal}
+                onChange={(e) => setScheduleLocal(e.target.value)}
+                className="rounded-md border bg-transparent px-2 py-1"
+              />
+            </label>
+            {/* datetime-local has no timezone: send the exact moment in the writer's zone. */}
+            <input
+              type="hidden"
+              name="publishAt"
+              value={scheduleLocal ? new Date(scheduleLocal).toISOString() : ""}
+            />
+            <Button
+              type="submit"
+              name="intent"
+              value="publish"
+              disabled={pending}
+            >
+              {scheduleLocal ? "Schedule" : "Publish"}
+            </Button>
+          </>
         )}
         {isPublished && (
           <Button

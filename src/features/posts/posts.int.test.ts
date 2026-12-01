@@ -220,3 +220,49 @@ describe("revision history", () => {
     expect(revisions[0].title).toBe("t22");
   });
 });
+
+describe("scheduled publishing", () => {
+  it("hides a scheduled post everywhere until its time, then shows it", async () => {
+    const title = `Scheduled zebra ${Date.now()}`;
+    const post = await service.createDraft(ann.id, {
+      title,
+      contentMd: "soon",
+      tags: [],
+    });
+    const at = new Date(Date.now() + 3_600_000);
+
+    const scheduled = await service.publish(ann.id, post.id, at);
+    expect(scheduled.publishedAt).toEqual(at);
+
+    expect(await service.getPublished(ann.username, post.slug)).toBeNull();
+    expect((await service.listFeed({})).posts.map((p) => p.id)).not.toContain(
+      post.id,
+    );
+    expect((await service.search("zebra")).posts).toEqual([]);
+    expect(
+      (await service.listSitemapEntries()).map((e) => e.slug),
+    ).not.toContain(post.slug);
+
+    // Time passes.
+    await testDb.db
+      .update(posts)
+      .set({ publishedAt: new Date(Date.now() - 1000) })
+      .where(eq(posts.id, post.id));
+    expect(await service.getPublished(ann.username, post.slug)).not.toBeNull();
+    expect((await service.search("zebra")).posts.map((p) => p.id)).toEqual([
+      post.id,
+    ]);
+  });
+
+  it("refuses a schedule in the past", async () => {
+    const post = await service.createDraft(ann.id, {
+      title: "Late",
+      contentMd: "x",
+      tags: [],
+    });
+    await expectPostError(
+      service.publish(ann.id, post.id, new Date(Date.now() - 60_000)),
+      "INVALID",
+    );
+  });
+});

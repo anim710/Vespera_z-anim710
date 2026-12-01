@@ -247,3 +247,34 @@ test("an author restores an earlier version from the history", async ({
   await history.getByRole("button", { name: "Restore" }).click();
   await expect(page.getByLabel("Title")).toHaveValue("Original title");
 });
+
+test("a scheduled post waits on the dashboard and stays off the feed", async ({
+  page,
+  request,
+}) => {
+  const author = await createVerifiedUser(request, "scheduler");
+  await signIn(page, author.email);
+  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+
+  const title = `Tomorrow's news ${Date.now()}`;
+  const tomorrow = new Date(Date.now() + 86_400_000);
+  const local = new Date(
+    tomorrow.getTime() - tomorrow.getTimezoneOffset() * 60_000,
+  )
+    .toISOString()
+    .slice(0, 16); // datetime-local format, in the browser's zone
+
+  await page.goto("/new");
+  await page.getByLabel("Title").fill(title);
+  await page.getByLabel("Content (Markdown)").fill("Not yet!");
+  await page.getByLabel("Schedule for").fill(local);
+  await page.getByRole("button", { name: "Schedule" }).click();
+
+  await expect(page).toHaveURL(/\/dashboard$/);
+  const row = page.getByRole("listitem").filter({ hasText: title });
+  await expect(row.getByText(/Scheduled for/)).toBeVisible();
+  await expect(row.getByRole("link", { name: "View" })).toHaveCount(0);
+
+  await page.goto("/");
+  await expect(page.getByRole("link", { name: title })).toHaveCount(0);
+});

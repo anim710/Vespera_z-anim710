@@ -37,6 +37,7 @@ function readForm(formData: FormData) {
   return {
     intent: isIntent(intent) ? intent : "save",
     postId: field("postId"),
+    publishAtRaw: field("publishAt"),
     input: {
       title: field("title"),
       contentMd: field("contentMd"),
@@ -52,7 +53,7 @@ export async function submitPost(
   formData: FormData,
 ): Promise<EditorState> {
   const user = await requireUser();
-  const { intent, postId, input } = readForm(formData);
+  const { intent, postId, publishAtRaw, input } = readForm(formData);
   let destination: string;
 
   if (intent !== "delete") {
@@ -78,8 +79,15 @@ export async function submitPost(
         ? await postService.update(user.id, postId, input)
         : await postService.createDraft(user.id, input);
       if (intent === "publish") {
-        await postService.publish(user.id, saved.id);
-        destination = `/${user.username}/${saved.slug}`;
+        const publishAt = publishAtRaw ? new Date(publishAtRaw) : null;
+        if (publishAt && Number.isNaN(publishAt.getTime())) {
+          return { fieldErrors: { publishAt: ["Pick a valid date and time"] } };
+        }
+        await postService.publish(user.id, saved.id, publishAt ?? undefined);
+        // A scheduled post isn't public yet, so its page would 404: go to the dashboard.
+        destination = publishAt
+          ? "/dashboard"
+          : `/${user.username}/${saved.slug}`;
       } else if (intent === "unpublish") {
         await postService.unpublish(user.id, saved.id);
         // Re-render the edit page so its buttons reflect the new status.

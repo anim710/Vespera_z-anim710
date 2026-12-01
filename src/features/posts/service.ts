@@ -36,6 +36,7 @@ import {
 export const FEED_PAGE_SIZE = 20;
 const FEATURED_LIMIT = 3;
 const TOP_LIMIT = 20;
+const MAX_SCHEDULE_MS = 365 * 86_400_000;
 const TOP_WINDOW_MS = 7 * 86_400_000;
 const SEARCH_MAX_CHARS = 100;
 const SEARCH_POST_LIMIT = 20;
@@ -165,8 +166,20 @@ export function createPostService({ db }: { db: PostgresJsDatabase }) {
       });
     },
 
-    async publish(authorId: string, postId: string) {
+    /** With `at`, the post is scheduled: public queries hide it until then (isLive). */
+    async publish(authorId: string, postId: string, at?: Date) {
       assertPostId(postId);
+      if (
+        at &&
+        !(
+          at.getTime() > Date.now() &&
+          at.getTime() < Date.now() + MAX_SCHEDULE_MS
+        )
+      ) {
+        throw new PostError("INVALID", "Pick a time in the next 12 months", {
+          publishAt: ["Pick a future time within a year"],
+        });
+      }
       const post = await findOwnedPost(db, postId, authorId);
       if (!post) throw notFound();
       if (!post.contentMd.trim()) {
@@ -176,7 +189,7 @@ export function createPostService({ db }: { db: PostgresJsDatabase }) {
       }
       const published = await updateOwnedPost(db, postId, authorId, {
         status: "published",
-        publishedAt: post.publishedAt ?? new Date(),
+        publishedAt: at ?? post.publishedAt ?? new Date(),
       });
       if (!published) throw notFound();
       return published;

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { Button } from "@/components/ui/button";
-import { formatDate } from "@/lib/format";
+import { formatDate, formatDateTime } from "@/lib/format";
 import { postService } from "@/lib/posts";
 import { requireUser } from "@/lib/session";
 
@@ -11,6 +11,7 @@ export const metadata: Metadata = { title: "Your posts" };
 async function PostList() {
   const user = await requireUser();
   const posts = await postService.listMine(user.id);
+  const now = new Date();
 
   if (posts.length === 0) {
     return (
@@ -31,16 +32,20 @@ async function PostList() {
           <div className="min-w-0 flex-1">
             <p className="truncate font-medium">{post.title}</p>
             <p className="text-sm text-muted-foreground">
-              {post.status === "published" && post.publishedAt
-                ? `Published ${formatDate(post.publishedAt)}`
-                : `Draft · edited ${formatDate(post.updatedAt)}`}
+              {post.status !== "published" || !post.publishedAt
+                ? `Draft · edited ${formatDate(post.updatedAt)}`
+                : post.publishedAt > now
+                  ? `Scheduled for ${formatDateTime(post.publishedAt)}`
+                  : `Published ${formatDate(post.publishedAt)}`}
             </p>
           </div>
-          {post.status === "published" && (
-            <Button asChild variant="ghost" size="sm">
-              <Link href={`/${user.username}/${post.slug}`}>View</Link>
-            </Button>
-          )}
+          {post.status === "published" &&
+            post.publishedAt &&
+            post.publishedAt <= now && (
+              <Button asChild variant="ghost" size="sm">
+                <Link href={`/${user.username}/${post.slug}`}>View</Link>
+              </Button>
+            )}
           <Button asChild variant="outline" size="sm">
             <Link href={`/posts/${post.id}/edit`}>Edit</Link>
           </Button>
