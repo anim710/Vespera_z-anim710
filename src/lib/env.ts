@@ -13,6 +13,8 @@ const envSchema = z
     BETTER_AUTH_URL: z.url(),
     GITHUB_CLIENT_ID: z.string().min(1).optional(),
     GITHUB_CLIENT_SECRET: z.string().min(1).optional(),
+    // Opt-in for production builds without a real mailer (e2e tests, previews).
+    EMAIL_TRANSPORT: z.enum(["console"]).optional(),
   })
   .superRefine((env, ctx) => {
     if (!env.GITHUB_CLIENT_ID !== !env.GITHUB_CLIENT_SECRET) {

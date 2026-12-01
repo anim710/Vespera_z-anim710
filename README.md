@@ -31,6 +31,7 @@ In development, verification and password-reset emails are printed to the server
 | `npm run typecheck`              | Generate route types, then `tsc`                 |
 | `npm test`                       | Unit tests (Vitest)                              |
 | `npm run test:int`               | Integration tests (real Postgres, Docker)        |
+| `npm run test:e2e`               | Browser tests (Playwright; needs local Postgres) |
 | `npm run db:generate`            | Create a migration from schema changes           |
 | `npm run db:migrate`             | Apply migrations                                 |
 | `npm run db:seed`                | Demo data for local development                  |
@@ -39,4 +40,6 @@ In development, verification and password-reset emails are printed to the server
 
 ## Status
 
-Phase 0: project setup.
+MVP features in place: accounts (email + GitHub), Markdown posts, feeds, tags,
+search, SEO (sitemap, RSS, JSON-LD), settings (export, delete) and admin.
+Before launch: real email delivery (Resend), image uploads, shared rate limits.
