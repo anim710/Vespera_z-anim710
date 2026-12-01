@@ -1,19 +1,37 @@
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import { z } from "zod";
+import { decodeCursor, encodeCursor } from "./cursor";
 import { renderMarkdown } from "./markdown";
 import {
   deleteOwnedPost,
   type Executor,
+  findAuthor,
   findOwnedPost,
   findPublishedByAuthorAndSlug,
   findTagNames,
+  findTagNamesForPosts,
   insertPost,
   listPostsByAuthor,
+  listPublished,
   type PostRow,
   replacePostTags,
   updateOwnedPost,
 } from "./repository";
-import { type PostInput, postIdSchema, postInputSchema } from "./schemas";
+import {
+  normalizeTag,
+  type PostInput,
+  postIdSchema,
+  postInputSchema,
+} from "./schemas";
+
+export const FEED_PAGE_SIZE = 20;
+
+export type FeedRequest = {
+  cursor?: string;
+  tag?: string;
+  username?: string;
+  limit?: number;
+};
 import { generatePostSlug } from "./slug";
 
 export type PostErrorCode = "NOT_FOUND" | "INVALID";
@@ -143,6 +161,38 @@ export function createPostService({ db }: { db: PostgresJsDatabase }) {
 
     listMine(authorId: string) {
       return listPostsByAuthor(db, authorId);
+    },
+
+    async listFeed({
+      cursor,
+      tag,
+      username,
+      limit = FEED_PAGE_SIZE,
+    }: FeedRequest) {
+      // One extra row tells us whether another page exists, without a COUNT.
+      const rows = await listPublished(db, {
+        cursor: cursor ? decodeCursor(cursor) : null,
+        limit: limit + 1,
+        tag: tag === undefined ? undefined : normalizeTag(tag) || "-",
+        username,
+      });
+      const page = rows.slice(0, limit);
+      const tagsByPost = await findTagNamesForPosts(
+        db,
+        page.map((p) => p.id),
+      );
+      const last = page.at(-1);
+      return {
+        posts: page.map((p) => ({ ...p, tags: tagsByPost.get(p.id) ?? [] })),
+        nextCursor:
+          rows.length > limit && last?.publishedAt
+            ? encodeCursor({ publishedAt: last.publishedAt, id: last.id })
+            : null,
+      };
+    },
+
+    getAuthor(username: string) {
+      return findAuthor(db, username);
     },
   };
 }

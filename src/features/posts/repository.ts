@@ -1,6 +1,7 @@
-import { and, asc, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, type SQL, sql } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import { postTags, posts, tags, users } from "@/db/schema";
+import type { FeedCursor } from "./cursor";
 
 /** A database or a transaction: repositories work inside either. */
 export type Executor = Pick<
@@ -127,4 +128,90 @@ export async function listPostsByAuthor(db: Executor, authorId: string) {
     .from(posts)
     .where(eq(posts.authorId, authorId))
     .orderBy(desc(posts.createdAt), desc(posts.id));
+}
+
+export type FeedQuery = {
+  cursor: FeedCursor | null;
+  limit: number;
+  tag?: string;
+  username?: string;
+};
+
+/** Published posts, newest first; served by posts_feed_idx. */
+export async function listPublished(
+  db: Executor,
+  { cursor, limit, tag, username }: FeedQuery,
+) {
+  const conditions: SQL[] = [eq(posts.status, "published")];
+  if (cursor) {
+    // Row comparison = "strictly after the last post of the previous page".
+    // Raw sql params carry no type, so cast explicitly (a bare Date won't serialize).
+    conditions.push(
+      sql`(${posts.publishedAt}, ${posts.id}) < (${cursor.publishedAt.toISOString()}::timestamptz, ${cursor.id}::uuid)`,
+    );
+  }
+  if (username) conditions.push(eq(users.username, username));
+  if (tag) {
+    conditions.push(
+      inArray(
+        posts.id,
+        db
+          .select({ id: postTags.postId })
+          .from(postTags)
+          .innerJoin(tags, eq(tags.id, postTags.tagId))
+          .where(eq(tags.name, tag)),
+      ),
+    );
+  }
+  return db
+    .select({
+      id: posts.id,
+      title: posts.title,
+      slug: posts.slug,
+      excerpt: posts.excerpt,
+      readingMinutes: posts.readingMinutes,
+      publishedAt: posts.publishedAt,
+      author: {
+        username: users.username,
+        name: users.name,
+        image: users.image,
+      },
+    })
+    .from(posts)
+    .innerJoin(users, eq(users.id, posts.authorId))
+    .where(and(...conditions))
+    .orderBy(desc(posts.publishedAt), desc(posts.id))
+    .limit(limit);
+}
+
+/** Tags for a whole page of posts in one query (no N+1). */
+export async function findTagNamesForPosts(
+  db: Executor,
+  postIds: string[],
+): Promise<Map<string, string[]>> {
+  const byPost = new Map<string, string[]>();
+  if (postIds.length === 0) return byPost;
+  const rows = await db
+    .select({ postId: postTags.postId, name: tags.name })
+    .from(postTags)
+    .innerJoin(tags, eq(tags.id, postTags.tagId))
+    .where(inArray(postTags.postId, postIds))
+    .orderBy(asc(tags.name));
+  for (const { postId, name } of rows) {
+    byPost.set(postId, [...(byPost.get(postId) ?? []), name]);
+  }
+  return byPost;
+}
+
+export async function findAuthor(db: Executor, username: string) {
+  const [row] = await db
+    .select({
+      username: users.username,
+      name: users.name,
+      image: users.image,
+      createdAt: users.createdAt,
+    })
+    .from(users)
+    .where(and(eq(users.username, username), eq(users.status, "active")));
+  return row ?? null;
 }

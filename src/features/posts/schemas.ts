@@ -3,9 +3,12 @@ import { z } from "zod";
 export const MAX_TAGS = 4;
 
 /** "Next.js" -> "nextjs": tags are lowercase alphanumeric, matching tags_name_format. */
+export function normalizeTag(raw: string): string {
+  return raw.toLowerCase().replace(/[^a-z0-9]/g, "");
+}
+
 function normalizeTags(raw: string[]): string[] {
-  const names = raw.map((t) => t.toLowerCase().replace(/[^a-z0-9]/g, ""));
-  return [...new Set(names.filter(Boolean))];
+  return [...new Set(raw.map(normalizeTag).filter(Boolean))];
 }
 
 export const postInputSchema = z.strictObject({

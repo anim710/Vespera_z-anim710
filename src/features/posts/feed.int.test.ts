@@ -1,0 +1,130 @@
+import { eq } from "drizzle-orm";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { posts, users } from "@/db/schema";
+import { startTestDatabase, type TestDatabase } from "@/test/db";
+import { createPostService } from "./service";
+
+let testDb: TestDatabase;
+let service: ReturnType<typeof createPostService>;
+let ann: { id: string; username: string };
+let bob: { id: string; username: string };
+
+async function createUser(name: string) {
+  const [user] = await testDb.db
+    .insert(users)
+    .values({ name, email: `${name}@example.com`, username: `${name}_feed` })
+    .returning({ id: users.id, username: users.username });
+  return user;
+}
+
+/** Publishes a post with a fixed publish time so ordering is deterministic. */
+async function published(
+  authorId: string,
+  title: string,
+  publishedAt: string,
+  tags: string[] = [],
+) {
+  const draft = await service.createDraft(authorId, {
+    title,
+    contentMd: `Body of ${title}`,
+    tags,
+  });
+  await service.publish(authorId, draft.id);
+  await testDb.db
+    .update(posts)
+    .set({ publishedAt: new Date(publishedAt) })
+    .where(eq(posts.id, draft.id));
+  return draft;
+}
+
+async function allPages(filter: { tag?: string; username?: string }) {
+  const titles: string[] = [];
+  let cursor: string | undefined;
+  for (let page = 0; page < 10; page++) {
+    const result = await service.listFeed({ ...filter, cursor, limit: 2 });
+    titles.push(...result.posts.map((p) => p.title));
+    if (!result.nextCursor) return titles;
+    cursor = result.nextCursor;
+  }
+  throw new Error("pagination did not terminate");
+}
+
+beforeAll(async () => {
+  testDb = await startTestDatabase();
+  service = createPostService({ db: testDb.db });
+  ann = await createUser("ann");
+  bob = await createUser("bob");
+
+  await published(ann.id, "A1", "2026-11-01T10:00:00Z", ["javascript"]);
+  await published(bob.id, "B1", "2026-11-02T10:00:00Z", ["rust"]);
+  // Two posts published in the same millisecond: the id breaks the tie.
+  await published(ann.id, "A2", "2026-11-03T10:00:00Z", [
+    "javascript",
+    "react",
+  ]);
+  await published(bob.id, "B2", "2026-11-03T10:00:00Z");
+  await published(ann.id, "A3", "2026-11-04T10:00:00Z");
+  await service.createDraft(ann.id, {
+    title: "Secret draft",
+    contentMd: "x",
+    tags: ["javascript"],
+  });
+});
+
+afterAll(async () => {
+  await testDb?.stop();
+});
+
+describe("feed", () => {
+  it("pages through every published post newest first, with no duplicates or gaps", async () => {
+    const titles = await allPages({});
+    expect(titles).toHaveLength(5);
+    expect(new Set(titles).size).toBe(5);
+    expect(titles[0]).toBe("A3");
+    expect(titles.slice(1, 3).sort()).toEqual(["A2", "B2"]);
+    expect(titles.slice(3)).toEqual(["B1", "A1"]);
+    expect(titles).not.toContain("Secret draft");
+  });
+
+  it("returns no next cursor on the last page", async () => {
+    const result = await service.listFeed({ limit: 10 });
+    expect(result.posts).toHaveLength(5);
+    expect(result.nextCursor).toBeNull();
+  });
+
+  it("filters by tag, normalizing the tag from the URL", async () => {
+    expect(await allPages({ tag: "JavaScript" })).toEqual(["A2", "A1"]);
+    expect(await allPages({ tag: "no-such-tag" })).toEqual([]);
+  });
+
+  it("filters by author username", async () => {
+    expect(await allPages({ username: bob.username })).toEqual(["B2", "B1"]);
+  });
+
+  it("attaches each post's tags and author in the page", async () => {
+    const { posts: page } = await service.listFeed({ tag: "react" });
+    expect(page).toEqual([
+      expect.objectContaining({
+        title: "A2",
+        tags: ["javascript", "react"],
+        author: expect.objectContaining({
+          username: ann.username,
+          name: "ann",
+        }),
+      }),
+    ]);
+  });
+
+  it("treats a tampered cursor as the first page", async () => {
+    const result = await service.listFeed({ cursor: "garbage", limit: 1 });
+    expect(result.posts.map((p) => p.title)).toEqual(["A3"]);
+  });
+
+  it("looks up a public author profile by username", async () => {
+    expect(await service.getAuthor(ann.username)).toMatchObject({
+      username: ann.username,
+      name: "ann",
+    });
+    expect(await service.getAuthor("nobody_here")).toBeNull();
+  });
+});
