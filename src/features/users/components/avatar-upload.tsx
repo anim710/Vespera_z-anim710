@@ -28,7 +28,8 @@ export function AvatarUpload({ current }: { current: string | null }) {
       form.append("file", file);
       form.append("api_key", signed.apiKey);
       form.append("timestamp", String(signed.timestamp));
-      form.append("folder", signed.folder);
+      form.append("public_id", signed.publicId);
+      form.append("overwrite", "false");
       form.append("allowed_formats", signed.allowedFormats);
       form.append("signature", signed.signature);
       const response = await fetch(

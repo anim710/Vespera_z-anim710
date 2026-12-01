@@ -1,5 +1,6 @@
 "use server";
 
+import { randomUUID } from "node:crypto";
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { avatarFolder, signParams } from "@/lib/cloudinary";
@@ -70,7 +71,7 @@ export type AvatarSignature =
       cloudName: string;
       apiKey: string;
       timestamp: number;
-      folder: string;
+      publicId: string;
       allowedFormats: string;
       signature: string;
     };
@@ -91,16 +92,19 @@ export async function getAvatarSignature(): Promise<AvatarSignature> {
   ) {
     return { error: "Too many uploads. Try again later." };
   }
+  // One signature = one file: a server-chosen name that can't be overwritten,
+  // so a reused signature can't upload more (Cloudinary accepts it ~1 hour).
   const params = {
     allowed_formats: ALLOWED_FORMATS,
-    folder: avatarFolder(user.id),
+    overwrite: "false",
+    public_id: `${avatarFolder(user.id)}/${randomUUID().replaceAll("-", "")}`,
     timestamp: Math.floor(Date.now() / 1000),
   };
   return {
     cloudName: env.CLOUDINARY_CLOUD_NAME,
     apiKey: env.CLOUDINARY_API_KEY,
     timestamp: params.timestamp,
-    folder: params.folder,
+    publicId: params.public_id,
     allowedFormats: ALLOWED_FORMATS,
     signature: signParams(params, env.CLOUDINARY_API_SECRET),
   };
