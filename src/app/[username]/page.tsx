@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import { notFound } from "next/navigation";
 import { cache, Suspense } from "react";
 import {
@@ -37,7 +38,18 @@ async function AuthorPage({ params, searchParams }: Props) {
     <>
       <header className="grid gap-1">
         <div className="flex items-center justify-between gap-4">
-          <h1 className="text-2xl font-semibold">{author.name}</h1>
+          <div className="flex items-center gap-3">
+            {author.image && (
+              <Image
+                src={author.image}
+                alt=""
+                width={48}
+                height={48}
+                className="rounded-full"
+              />
+            )}
+            <h1 className="text-2xl font-semibold">{author.name}</h1>
+          </div>
           <Suspense fallback={null}>
             <FollowButton kind="user" target={author.username} />
           </Suspense>

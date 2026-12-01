@@ -169,3 +169,32 @@ describe("account deletion", () => {
     ).toHaveLength(1);
   });
 });
+
+describe("avatar", () => {
+  it("stores a server-built URL for the user's own upload and refuses anyone else's", async () => {
+    const user = await createUser("avatarist");
+    const other = await createUser("someoneelse");
+
+    await expectUserError(
+      service.setAvatar(user.id, `vespara/avatars/${other.id}/stolen`, "demo"),
+      "INVALID",
+    );
+    await expectUserError(
+      service.setAvatar(user.id, "https://evil.example/x.png", "demo"),
+      "INVALID",
+    );
+
+    await service.setAvatar(
+      user.id,
+      `vespara/avatars/${user.id}/abc123`,
+      "demo",
+    );
+    const [row] = await testDb.db
+      .select()
+      .from(users)
+      .where(eq(users.id, user.id));
+    expect(row.image).toBe(
+      `https://res.cloudinary.com/demo/image/upload/c_fill,g_face,w_256,h_256,f_auto,q_auto/vespara/avatars/${user.id}/abc123`,
+    );
+  });
+});

@@ -2,6 +2,10 @@
 
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
+import { avatarFolder, signParams } from "@/lib/cloudinary";
+import { getDb } from "@/lib/db";
+import { parseEnv } from "@/lib/env";
+import { consumeRateLimit } from "@/lib/rate-limit";
 import { requireUser } from "@/lib/session";
 import { userService } from "@/lib/users";
 import { UserError } from "./service";
@@ -55,4 +59,62 @@ export async function deleteAccount(
   // The header lives in the root layout; without this it keeps showing the old user.
   refresh();
   redirect("/");
+}
+
+const AVATAR_LIMIT = { max: 10, windowMs: 3_600_000 };
+const ALLOWED_FORMATS = "jpg,png,webp,gif";
+
+export type AvatarSignature =
+  | { error: string }
+  | {
+      cloudName: string;
+      apiKey: string;
+      timestamp: number;
+      folder: string;
+      allowedFormats: string;
+      signature: string;
+    };
+
+/** Signs one upload into the user's own folder; the secret never leaves the server. */
+export async function getAvatarSignature(): Promise<AvatarSignature> {
+  const user = await requireUser();
+  const env = parseEnv(process.env);
+  if (
+    !env.CLOUDINARY_CLOUD_NAME ||
+    !env.CLOUDINARY_API_KEY ||
+    !env.CLOUDINARY_API_SECRET
+  ) {
+    return { error: "Image uploads aren't set up yet." };
+  }
+  if (
+    !(await consumeRateLimit(getDb(), `app:avatar:${user.id}`, AVATAR_LIMIT))
+  ) {
+    return { error: "Too many uploads. Try again later." };
+  }
+  const params = {
+    allowed_formats: ALLOWED_FORMATS,
+    folder: avatarFolder(user.id),
+    timestamp: Math.floor(Date.now() / 1000),
+  };
+  return {
+    cloudName: env.CLOUDINARY_CLOUD_NAME,
+    apiKey: env.CLOUDINARY_API_KEY,
+    timestamp: params.timestamp,
+    folder: params.folder,
+    allowedFormats: ALLOWED_FORMATS,
+    signature: signParams(params, env.CLOUDINARY_API_SECRET),
+  };
+}
+
+export async function saveAvatar(publicId: string): Promise<SettingsState> {
+  const user = await requireUser();
+  const cloudName = parseEnv(process.env).CLOUDINARY_CLOUD_NAME;
+  if (!cloudName) return { error: "Image uploads aren't set up yet." };
+  try {
+    await userService.setAvatar(user.id, publicId, cloudName);
+  } catch (error) {
+    return toState(error);
+  }
+  refresh();
+  return { notice: "Avatar updated." };
 }

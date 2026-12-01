@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { AvatarUpload } from "@/features/users/components/avatar-upload";
 import { DeleteAccountForm } from "@/features/users/components/delete-account-form";
 import { ProfileForm } from "@/features/users/components/profile-form";
 import { requireUser } from "@/lib/session";
@@ -18,6 +19,7 @@ async function Settings() {
         <h2 id="profile-heading" className="text-lg font-semibold">
           Profile
         </h2>
+        <AvatarUpload current={profile.image} />
         <ProfileForm
           profile={{
             name: profile.name,

@@ -12,6 +12,7 @@ export async function findProfile(db: Executor, userId: string) {
       username: users.username,
       bio: users.bio,
       website: users.website,
+      image: users.image,
       createdAt: users.createdAt,
     })
     .from(users)
@@ -57,4 +58,8 @@ export async function deleteUser(db: Executor, userId: string) {
     .where(eq(users.id, userId))
     .returning({ id: users.id });
   return rows.length > 0;
+}
+
+export async function updateImage(db: Executor, userId: string, image: string) {
+  await db.update(users).set({ image }).where(eq(users.id, userId));
 }
