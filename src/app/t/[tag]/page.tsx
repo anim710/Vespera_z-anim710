@@ -15,6 +15,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const tag = normalizeTag((await params).tag);
   return {
     title: `#${tag}`,
+    alternates: { canonical: `/t/${tag}` },
     description: `Posts tagged #${tag} on Vespara`,
   };
 }

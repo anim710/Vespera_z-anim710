@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { cache, Suspense } from "react";
 import { formatDate } from "@/lib/format";
 import { postService } from "@/lib/posts";
+import { siteUrl } from "@/lib/site";
 
 type Props = PageProps<"/[username]/[slug]">;
 
@@ -19,6 +20,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (!post) notFound();
   return {
     title: post.title,
+    alternates: { canonical: `/${username}/${slug}` },
     description: post.excerpt,
     openGraph: {
       type: "article",
@@ -36,8 +38,32 @@ async function PostView({ params }: Pick<Props, "params">) {
   const post = await getPost(username, slug);
   if (!post) notFound();
 
+  const url = `${siteUrl}/${username}/${slug}`;
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@type": "Article",
+    headline: post.title,
+    description: post.excerpt,
+    datePublished: post.publishedAt?.toISOString(),
+    dateModified: post.updatedAt.toISOString(),
+    author: {
+      "@type": "Person",
+      name: post.author.name,
+      url: `${siteUrl}/${username}`,
+    },
+    keywords: post.tags.join(", "),
+    mainEntityOfPage: url,
+  };
+
   return (
     <article className="grid gap-6">
+      <script
+        type="application/ld+json"
+        // Titles are user-written: escape "<" so "</script>" can't break out.
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c"),
+        }}
+      />
       <header className="grid gap-3">
         <h1 className="text-4xl font-semibold tracking-tight">{post.title}</h1>
         <p className="text-sm text-muted-foreground">

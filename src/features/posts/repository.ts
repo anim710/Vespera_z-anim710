@@ -215,3 +215,20 @@ export async function findAuthor(db: Executor, username: string) {
     .where(and(eq(users.username, username), eq(users.status, "active")));
   return row ?? null;
 }
+
+/** Sitemap files hold at most 50,000 URLs; one slot is the home page. */
+export const SITEMAP_MAX_POSTS = 50_000 - 1;
+
+export async function listSitemapEntries(db: Executor) {
+  return db
+    .select({
+      username: users.username,
+      slug: posts.slug,
+      updatedAt: posts.updatedAt,
+    })
+    .from(posts)
+    .innerJoin(users, eq(users.id, posts.authorId))
+    .where(eq(posts.status, "published"))
+    .orderBy(desc(posts.publishedAt), desc(posts.id))
+    .limit(SITEMAP_MAX_POSTS);
+}

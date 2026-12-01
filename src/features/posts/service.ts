@@ -13,6 +13,7 @@ import {
   insertPost,
   listPostsByAuthor,
   listPublished,
+  listSitemapEntries,
   type PostRow,
   replacePostTags,
   updateOwnedPost,
@@ -193,6 +194,10 @@ export function createPostService({ db }: { db: PostgresJsDatabase }) {
 
     getAuthor(username: string) {
       return findAuthor(db, username);
+    },
+
+    listSitemapEntries() {
+      return listSitemapEntries(db);
     },
   };
 }

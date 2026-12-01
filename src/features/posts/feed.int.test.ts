@@ -128,3 +128,16 @@ describe("feed", () => {
     expect(await service.getAuthor("nobody_here")).toBeNull();
   });
 });
+
+describe("sitemap entries", () => {
+  it("lists every published post once with its URL parts, never drafts", async () => {
+    const entries = await service.listSitemapEntries();
+    expect(entries).toHaveLength(5);
+    expect(entries.every((e) => e.username && e.slug && e.updatedAt)).toBe(
+      true,
+    );
+    expect(entries.map((e) => e.slug)).not.toContainEqual(
+      expect.stringMatching(/^secret-draft/),
+    );
+  });
+});
