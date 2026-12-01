@@ -49,6 +49,9 @@ export async function SiteHeader() {
           <Button asChild variant="ghost" size="sm">
             <Link href="/dashboard">Your posts</Link>
           </Button>
+          <Button asChild variant="ghost" size="sm">
+            <Link href="/settings">Settings</Link>
+          </Button>
           <span className="text-sm text-muted-foreground">
             @{user.username}
           </span>

@@ -220,6 +220,8 @@ export async function findAuthor(db: Executor, username: string) {
       username: users.username,
       name: users.name,
       image: users.image,
+      bio: users.bio,
+      website: users.website,
       createdAt: users.createdAt,
     })
     .from(users)

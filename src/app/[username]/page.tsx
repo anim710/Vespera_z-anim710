@@ -39,6 +39,16 @@ async function AuthorPage({ params, searchParams }: Props) {
         <p className="text-sm text-muted-foreground">
           @{author.username} · Joined {formatDate(author.createdAt)}
         </p>
+        {author.bio && <p className="mt-2">{author.bio}</p>}
+        {author.website && (
+          <a
+            href={author.website}
+            rel="nofollow ugc noopener"
+            className="text-sm underline"
+          >
+            {author.website.replace(/^https?:\/\//, "")}
+          </a>
+        )}
       </header>
       <PostFeed
         posts={posts}
