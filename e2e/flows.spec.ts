@@ -222,3 +222,28 @@ test("following a writer fills the Following feed", async ({
     page.getByRole("link", { name: "Top this week" }),
   ).toHaveAttribute("aria-current", "page");
 });
+
+test("an author restores an earlier version from the history", async ({
+  page,
+  request,
+}) => {
+  const author = await createVerifiedUser(request, "historian");
+  await signIn(page, author.email);
+  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+
+  await page.goto("/new");
+  await page.getByLabel("Title").fill("Original title");
+  await page.getByLabel("Content (Markdown)").fill("Original text");
+  await page.getByRole("button", { name: "Save draft" }).click();
+  await expect(page).toHaveURL(/\/posts\/.+\/edit$/);
+
+  await page.getByLabel("Title").fill("Changed title");
+  await page.getByRole("button", { name: "Save draft" }).click();
+  await expect(page.getByText("Changes saved.")).toBeVisible();
+  await page.reload();
+
+  const history = page.getByRole("region", { name: "History" });
+  await expect(history.getByText("Original title")).toBeVisible();
+  await history.getByRole("button", { name: "Restore" }).click();
+  await expect(page.getByLabel("Title")).toHaveValue("Original title");
+});

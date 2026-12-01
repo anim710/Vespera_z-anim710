@@ -1,8 +1,11 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { Button } from "@/components/ui/button";
+import { restoreRevisionAction } from "@/features/posts/actions";
 import { PostEditor } from "@/features/posts/components/post-editor";
 import { PostError } from "@/features/posts/service";
+import { formatDateTime } from "@/lib/format";
 import { postService } from "@/lib/posts";
 import { requireUser } from "@/lib/session";
 
@@ -19,7 +22,42 @@ async function EditPost({
   });
   // Only what the editor needs reaches the browser (not search_vector, HTML, …).
   const { id: postId, title, contentMd, tags, status } = post;
-  return <PostEditor post={{ id: postId, title, contentMd, tags, status }} />;
+  const revisions = await postService.listRevisions(user.id, postId);
+  return (
+    <>
+      <PostEditor post={{ id: postId, title, contentMd, tags, status }} />
+      {revisions.length > 0 && (
+        <section
+          aria-labelledby="history-heading"
+          className="grid gap-2 border-t pt-6"
+        >
+          <h2 id="history-heading" className="text-lg font-semibold">
+            History
+          </h2>
+          <ul className="divide-y rounded-lg border text-sm">
+            {revisions.map((rev) => (
+              <li key={rev.id} className="flex items-center gap-3 p-3">
+                <span className="min-w-0 flex-1 truncate">{rev.title}</span>
+                <time
+                  dateTime={rev.createdAt.toISOString()}
+                  className="text-muted-foreground"
+                >
+                  {formatDateTime(rev.createdAt)}
+                </time>
+                <form action={restoreRevisionAction}>
+                  <input type="hidden" name="postId" value={postId} />
+                  <input type="hidden" name="revisionId" value={rev.id} />
+                  <Button type="submit" size="sm" variant="outline">
+                    Restore
+                  </Button>
+                </form>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </>
+  );
 }
 
 export default function EditPostPage(props: PageProps<"/posts/[id]/edit">) {

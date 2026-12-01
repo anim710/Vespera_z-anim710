@@ -115,3 +115,16 @@ export async function previewMarkdown(markdown: string): Promise<string> {
   }
   return (await renderMarkdown(markdown)).html;
 }
+
+export async function restoreRevisionAction(formData: FormData) {
+  const user = await requireUser();
+  const postId = String(formData.get("postId") ?? "");
+  // Errors here (not your post, unknown revision) only come from crafted requests.
+  await postService.restoreRevision(
+    user.id,
+    postId,
+    String(formData.get("revisionId") ?? ""),
+  );
+  // Reload the edit page so the editor shows the restored text.
+  redirect(`/posts/${postId}/edit`);
+}
