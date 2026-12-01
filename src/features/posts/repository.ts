@@ -307,3 +307,16 @@ export async function searchPeople(db: Executor, query: string, limit: number) {
     .orderBy(asc(users.username))
     .limit(limit);
 }
+
+/** Admin-picked posts for the home page; served by posts_featured_idx. */
+export async function listFeatured(db: Executor, limit: number) {
+  return db
+    .select(feedColumns)
+    .from(posts)
+    .innerJoin(users, eq(users.id, posts.authorId))
+    .where(
+      and(eq(posts.status, "published"), sql`${posts.featuredAt} is not null`),
+    )
+    .orderBy(desc(posts.featuredAt))
+    .limit(limit);
+}

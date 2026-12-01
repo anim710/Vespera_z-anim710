@@ -10,6 +10,7 @@ import {
   findPublishedByAuthorAndSlug,
   findTagNames,
   findTagNamesForPosts,
+  listFeatured,
   insertPost,
   listPostsByAuthor,
   listPublished,
@@ -29,6 +30,7 @@ import {
 } from "./schemas";
 
 export const FEED_PAGE_SIZE = 20;
+const FEATURED_LIMIT = 3;
 const SEARCH_MAX_CHARS = 100;
 const SEARCH_POST_LIMIT = 20;
 const SEARCH_TAG_LIMIT = 10;
@@ -197,6 +199,15 @@ export function createPostService({ db }: { db: PostgresJsDatabase }) {
             ? encodeCursor({ publishedAt: last.publishedAt, id: last.id })
             : null,
       };
+    },
+
+    async listFeatured() {
+      const rows = await listFeatured(db, FEATURED_LIMIT);
+      const tagsByPost = await findTagNamesForPosts(
+        db,
+        rows.map((p) => p.id),
+      );
+      return rows.map((p) => ({ ...p, tags: tagsByPost.get(p.id) ?? [] }));
     },
 
     getAuthor(username: string) {

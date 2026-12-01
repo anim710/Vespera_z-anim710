@@ -143,6 +143,8 @@ export const posts = pgTable(
     readingMinutes: integer("reading_minutes").notNull().default(0),
     status: text("status", { enum: POST_STATUSES }).notNull().default("draft"),
     publishedAt: timestamp("published_at", { withTimezone: true }),
+    // Set by an admin to pin the post to the home page; null = not featured.
+    featuredAt: timestamp("featured_at", { withTimezone: true }),
     // Maintained by Postgres from title + body; title matches rank higher.
     searchVector: tsvector("search_vector").generatedAlwaysAs(
       sql`setweight(to_tsvector('english', coalesce(title, '')), 'A') || setweight(to_tsvector('english', coalesce(content_md, '')), 'B')`,
@@ -169,6 +171,9 @@ export const posts = pgTable(
     ),
     check("posts_reading_minutes_nonneg", sql`${t.readingMinutes} >= 0`),
     index("posts_search_idx").using("gin", t.searchVector),
+    index("posts_featured_idx")
+      .on(t.featuredAt.desc())
+      .where(sql`${t.featuredAt} is not null`),
   ],
 );
 

@@ -1,6 +1,8 @@
 import { hash, verify } from "@node-rs/argon2";
 import { betterAuth } from "better-auth";
+import { APIError } from "better-auth/api";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
+import { eq } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import { accounts, sessions, users, verifications } from "@/db/schema";
 import type { SendEmail } from "@/lib/email";
@@ -79,6 +81,22 @@ export function createAuth({ db, env, sendEmail }: AuthDeps) {
       },
     },
     databaseHooks: {
+      // Every sign-in path (password, OAuth, post-verification) creates a session.
+      session: {
+        create: {
+          before: async (session) => {
+            const [user] = await db
+              .select({ status: users.status })
+              .from(users)
+              .where(eq(users.id, session.userId));
+            if (user?.status === "banned") {
+              throw new APIError("FORBIDDEN", {
+                message: "This account has been suspended",
+              });
+            }
+          },
+        },
+      },
       user: {
         create: {
           before: async (user) => ({

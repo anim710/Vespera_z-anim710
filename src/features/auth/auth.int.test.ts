@@ -111,3 +111,23 @@ describe("email + password auth", () => {
     expect(mallory?.role ?? "not created").not.toBe("admin");
   });
 });
+
+describe("banned accounts", () => {
+  it("cannot sign in, even with the right password", async () => {
+    await db
+      .update(users)
+      .set({ status: "banned" })
+      .where(eq(users.email, "ann@example.com"));
+
+    await expect(
+      auth.api.signInEmail({
+        body: { email: "ann@example.com", password: PASSWORD },
+      }),
+    ).rejects.toThrow(/suspended/i);
+
+    await db
+      .update(users)
+      .set({ status: "active" })
+      .where(eq(users.email, "ann@example.com"));
+  });
+});
