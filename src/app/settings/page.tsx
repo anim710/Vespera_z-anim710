@@ -46,7 +46,7 @@ async function Settings() {
       </section>
 
       <section
-        className="grid gap-4 rounded-lg border border-destructive/40 p-4"
+        className="grid gap-4 rounded-2xl border border-destructive/40 bg-card p-4"
         aria-labelledby="danger-heading"
       >
         <h2
@@ -63,8 +63,8 @@ async function Settings() {
 
 export default function SettingsPage() {
   return (
-    <main className="mx-auto grid w-full max-w-2xl gap-6 px-4 py-10">
-      <h1 className="text-2xl font-semibold">Settings</h1>
+    <main className="mx-auto grid w-full max-w-2xl gap-8 px-4 py-12">
+      <h1 className="text-4xl font-semibold">Settings</h1>
       <Suspense>
         <Settings />
       </Suspense>

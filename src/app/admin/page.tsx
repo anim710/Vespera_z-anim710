@@ -160,8 +160,8 @@ async function AdminDashboard({
 
 export default function AdminPage(props: PageProps<"/admin">) {
   return (
-    <main className="mx-auto grid w-full max-w-5xl gap-6 px-4 py-10">
-      <h1 className="text-2xl font-semibold">Admin</h1>
+    <main className="mx-auto grid w-full max-w-5xl gap-8 px-4 py-12">
+      <h1 className="text-4xl font-semibold">Admin</h1>
       <Suspense>
         <AdminDashboard searchParams={props.searchParams} />
       </Suspense>

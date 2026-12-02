@@ -53,7 +53,7 @@ function CommentItem({
       {node.deleted ? (
         <p className="text-sm italic text-muted-foreground">[deleted]</p>
       ) : (
-        <div className="grid gap-1 rounded-lg border p-3">
+        <div className="grid gap-1 rounded-2xl border bg-card p-3">
           <p className="text-sm text-muted-foreground">
             <Link
               href={`/${node.author?.username}`}

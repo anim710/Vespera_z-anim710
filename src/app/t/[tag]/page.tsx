@@ -32,7 +32,7 @@ async function TagFeed({ params, searchParams }: Props) {
   return (
     <>
       <div className="flex items-center justify-between gap-4">
-        <h1 className="text-2xl font-semibold">#{tag}</h1>
+        <h1 className="text-4xl font-semibold">#{tag}</h1>
         <Suspense fallback={null}>
           <FollowButton kind="tag" target={tag} />
         </Suspense>
@@ -48,7 +48,7 @@ async function TagFeed({ params, searchParams }: Props) {
 
 export default function TagPage(props: Props) {
   return (
-    <main className="mx-auto grid w-full max-w-3xl gap-6 px-4 py-10">
+    <main className="mx-auto grid w-full max-w-3xl gap-8 px-4 py-12">
       <Suspense fallback={<FeedSkeleton />}>
         <TagFeed params={props.params} searchParams={props.searchParams} />
       </Suspense>

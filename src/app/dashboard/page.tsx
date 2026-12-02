@@ -57,9 +57,9 @@ async function PostList() {
 
 export default function DashboardPage() {
   return (
-    <main className="mx-auto grid w-full max-w-3xl gap-6 px-4 py-10">
+    <main className="mx-auto grid w-full max-w-3xl gap-8 px-4 py-12">
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-semibold">Your posts</h1>
+        <h1 className="text-4xl font-semibold">Your posts</h1>
         <div className="flex gap-2">
           <Button asChild variant="outline">
             <Link href="/dashboard/stats">Stats</Link>

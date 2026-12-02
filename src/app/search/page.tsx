@@ -81,8 +81,8 @@ async function Results({
 
 export default function SearchPage(props: PageProps<"/search">) {
   return (
-    <main className="mx-auto grid w-full max-w-3xl gap-6 px-4 py-10">
-      <h1 className="text-2xl font-semibold">Search</h1>
+    <main className="mx-auto grid w-full max-w-3xl gap-8 px-4 py-12">
+      <h1 className="text-4xl font-semibold">Search</h1>
       <Suspense fallback={<FeedSkeleton />}>
         <Results searchParams={props.searchParams} />
       </Suspense>

@@ -5,9 +5,11 @@ export function SiteFooter() {
     <footer className="mt-auto border-t">
       <nav
         aria-label="Footer"
-        className="mx-auto flex h-14 w-full max-w-5xl items-center gap-4 px-4 text-sm text-muted-foreground"
+        className="mx-auto flex h-16 w-full max-w-6xl flex-wrap items-center gap-x-5 gap-y-1 px-4 text-sm text-muted-foreground"
       >
-        <span>© Vespara</span>
+        <span className="mr-auto font-heading text-base text-foreground">
+          © Vespara
+        </span>
         <Link href="/privacy" className="hover:underline">
           Privacy
         </Link>

@@ -56,8 +56,8 @@ export function AuthorAvatar({
   ) : (
     <span
       aria-hidden
-      className="grid shrink-0 place-items-center rounded-full bg-accent text-[0.65rem] font-semibold text-accent-foreground"
-      style={{ width: size, height: size }}
+      className="grid shrink-0 place-items-center rounded-full bg-accent font-semibold text-accent-foreground"
+      style={{ width: size, height: size, fontSize: size * 0.42 }}
     >
       {name.trim().charAt(0).toUpperCase() || "?"}
     </span>

@@ -27,7 +27,7 @@ async function ResetPasswordContent({
 export default function ResetPasswordPage(props: PageProps<"/reset-password">) {
   return (
     <>
-      <h1 className="text-2xl font-semibold">Set a new password</h1>
+      <h1 className="text-3xl font-semibold">Set a new password</h1>
       <Suspense>
         <ResetPasswordContent searchParams={props.searchParams} />
       </Suspense>

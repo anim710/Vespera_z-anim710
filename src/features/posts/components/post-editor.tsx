@@ -186,7 +186,7 @@ export function PostEditor({ post }: { post?: EditablePost }) {
           className={tab === "write" ? "min-h-80 font-mono" : "hidden"}
         />
         {tab === "preview" && (
-          <div className="min-h-64 rounded-lg border p-4">
+          <div className="min-h-64 rounded-2xl border bg-card p-4">
             {previewing ? (
               <p className="text-sm text-muted-foreground">Rendering…</p>
             ) : (

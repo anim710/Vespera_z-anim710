@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import Image from "next/image";
 import { notFound } from "next/navigation";
 import { cache, Suspense } from "react";
 import {
+  AuthorAvatar,
   FeedSkeleton,
   PostFeed,
   singleParam,
@@ -36,19 +36,11 @@ async function AuthorPage({ params, searchParams }: Props) {
   });
   return (
     <>
-      <header className="grid gap-1">
-        <div className="flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            {author.image && (
-              <Image
-                src={author.image}
-                alt=""
-                width={48}
-                height={48}
-                className="rounded-full"
-              />
-            )}
-            <h1 className="text-2xl font-semibold">{author.name}</h1>
+      <header className="grid gap-2 rounded-2xl border bg-card p-6 sm:p-8">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-4">
+            <AuthorAvatar name={author.name} image={author.image} size={72} />
+            <h1 className="text-4xl font-semibold">{author.name}</h1>
           </div>
           <Suspense fallback={null}>
             <FollowButton kind="user" target={author.username} />
@@ -79,7 +71,7 @@ async function AuthorPage({ params, searchParams }: Props) {
 
 export default function ProfilePage(props: Props) {
   return (
-    <main className="mx-auto grid w-full max-w-3xl gap-6 px-4 py-10">
+    <main className="mx-auto grid w-full max-w-3xl gap-8 px-4 py-12">
       <Suspense fallback={<FeedSkeleton />}>
         <AuthorPage params={props.params} searchParams={props.searchParams} />
       </Suspense>

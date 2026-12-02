@@ -7,7 +7,7 @@ export const metadata: Metadata = { title: "Sign in" };
 export default function SignInPage() {
   return (
     <>
-      <h1 className="text-2xl font-semibold">Sign in to Vespara</h1>
+      <h1 className="text-3xl font-semibold">Sign in to Vespara</h1>
       <SignInForm githubEnabled={githubEnabled} />
     </>
   );

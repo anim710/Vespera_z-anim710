@@ -38,7 +38,10 @@ async function Queue() {
       {reports.map((report) => {
         const kind = report.commentId ? "comment" : "post";
         return (
-          <li key={report.id} className="grid gap-3 rounded-lg border p-4">
+          <li
+            key={report.id}
+            className="grid gap-3 rounded-2xl border bg-card p-4"
+          >
             <p className="text-sm text-muted-foreground">
               <span className="font-medium text-foreground">
                 {REASON_LABELS[report.reason]}
@@ -95,8 +98,8 @@ async function Queue() {
 
 export default function ModerationPage() {
   return (
-    <main className="mx-auto grid w-full max-w-3xl gap-6 px-4 py-10">
-      <h1 className="text-2xl font-semibold">Moderation queue</h1>
+    <main className="mx-auto grid w-full max-w-3xl gap-8 px-4 py-12">
+      <h1 className="text-4xl font-semibold">Moderation queue</h1>
       <Suspense fallback={<p className="text-muted-foreground">Loading…</p>}>
         <Queue />
       </Suspense>

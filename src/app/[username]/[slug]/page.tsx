@@ -151,7 +151,10 @@ async function PostView({ params }: Pick<Props, "params">) {
         dangerouslySetInnerHTML={{ __html: post.contentHtml }}
       />
       {post.series && post.series.parts.length > 1 && (
-        <nav aria-label="Series" className="grid gap-2 rounded-lg border p-4">
+        <nav
+          aria-label="Series"
+          className="grid gap-2 rounded-2xl border bg-card p-4"
+        >
           <p className="text-sm font-medium">
             Part {post.series.parts.findIndex((p) => p.current) + 1} of{" "}
             {post.series.parts.length} · {post.series.title}

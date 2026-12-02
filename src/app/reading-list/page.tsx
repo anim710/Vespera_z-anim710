@@ -23,8 +23,8 @@ async function SavedPosts() {
 
 export default function ReadingListPage() {
   return (
-    <main className="mx-auto grid w-full max-w-3xl gap-6 px-4 py-10">
-      <h1 className="text-2xl font-semibold">Reading list</h1>
+    <main className="mx-auto grid w-full max-w-3xl gap-8 px-4 py-12">
+      <h1 className="text-4xl font-semibold">Reading list</h1>
       <Suspense fallback={<FeedSkeleton />}>
         <SavedPosts />
       </Suspense>

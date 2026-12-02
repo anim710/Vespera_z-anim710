@@ -24,7 +24,7 @@ async function StatsTable() {
     <div className="grid gap-6">
       <dl className="grid grid-cols-3 gap-4">
         {(["views", "reactions", "comments"] as const).map((key) => (
-          <div key={key} className="rounded-lg border p-4">
+          <div key={key} className="rounded-2xl border bg-card p-4">
             <dt className="text-sm capitalize text-muted-foreground">{key}</dt>
             <dd className="text-2xl font-semibold">
               {number.format(total(key))}
@@ -81,8 +81,8 @@ async function StatsTable() {
 
 export default function StatsPage() {
   return (
-    <main className="mx-auto grid w-full max-w-3xl gap-6 px-4 py-10">
-      <h1 className="text-2xl font-semibold">Your stats</h1>
+    <main className="mx-auto grid w-full max-w-3xl gap-8 px-4 py-12">
+      <h1 className="text-4xl font-semibold">Your stats</h1>
       <Suspense fallback={<p className="text-muted-foreground">Loading…</p>}>
         <StatsTable />
       </Suspense>
