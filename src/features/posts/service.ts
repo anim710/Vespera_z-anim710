@@ -338,7 +338,11 @@ export function createPostService({
       );
       const last = page.at(-1);
       return {
-        posts: page.map((p) => ({ ...p, tags: tagsByPost.get(p.id) ?? [] })),
+        posts: page.map((p) => ({
+          ...p,
+          coverUrl: coverUrl(p),
+          tags: tagsByPost.get(p.id) ?? [],
+        })),
         nextCursor:
           rows.length > limit && last?.publishedAt
             ? encodeCursor({ publishedAt: last.publishedAt, id: last.id })
@@ -353,7 +357,11 @@ export function createPostService({
         db,
         rows.map((p) => p.id),
       );
-      return rows.map((p) => ({ ...p, tags: tagsByPost.get(p.id) ?? [] }));
+      return rows.map((p) => ({
+        ...p,
+        coverUrl: coverUrl(p),
+        tags: tagsByPost.get(p.id) ?? [],
+      }));
     },
 
     async listFeatured() {
@@ -362,7 +370,11 @@ export function createPostService({
         db,
         rows.map((p) => p.id),
       );
-      return rows.map((p) => ({ ...p, tags: tagsByPost.get(p.id) ?? [] }));
+      return rows.map((p) => ({
+        ...p,
+        coverUrl: coverUrl(p),
+        tags: tagsByPost.get(p.id) ?? [],
+      }));
     },
 
     getAuthor(username: string) {

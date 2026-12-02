@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
+import { HomeHero } from "@/components/home-hero";
 import {
   FeedSkeleton,
   PostFeed,
@@ -74,13 +75,16 @@ async function Feed({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
 async function Tabs({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
   const active = parseTab(singleParam((await searchParams).tab));
   return (
-    <nav aria-label="Feeds" className="flex gap-4 border-b">
+    <nav
+      aria-label="Feeds"
+      className="flex w-fit gap-1 rounded-full border bg-muted/50 p-1"
+    >
       {TABS.map((t) => (
         <Link
           key={t.id}
           href={t.id === "latest" ? "/" : `/?tab=${t.id}`}
           aria-current={t.id === active ? "page" : undefined}
-          className="-mb-px border-b-2 border-transparent pb-2 text-sm text-muted-foreground aria-[current=page]:border-foreground aria-[current=page]:text-foreground"
+          className="rounded-full px-4 py-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground aria-[current=page]:bg-background aria-[current=page]:text-foreground aria-[current=page]:shadow-sm"
         >
           {t.label}
         </Link>
@@ -94,7 +98,13 @@ async function FeaturedPosts() {
   if (featured.length === 0) return null;
   return (
     <section className="grid gap-4" aria-labelledby="featured-heading">
-      <h2 id="featured-heading" className="text-2xl font-semibold">
+      <h2
+        id="featured-heading"
+        className="flex items-center gap-2 text-3xl font-semibold"
+      >
+        <span aria-hidden className="text-primary">
+          ✦
+        </span>{" "}
         Featured
       </h2>
       <PostFeed posts={featured} nextHref={null} empty={null} />
@@ -102,19 +112,31 @@ async function FeaturedPosts() {
   );
 }
 
+/** The welcome banner is for visitors; signed-in readers go straight to the feed. */
+async function Hero() {
+  return (await getSessionUser()) ? null : <HomeHero />;
+}
+
 export default function Home(props: PageProps<"/">) {
   return (
-    <main className="mx-auto grid w-full max-w-3xl gap-6 px-4 py-10">
+    <>
       <Suspense>
-        <FeaturedPosts />
+        <Hero />
       </Suspense>
-      <h1 className="text-2xl font-semibold">Posts</h1>
-      <Suspense>
-        <Tabs searchParams={props.searchParams} />
-      </Suspense>
-      <Suspense fallback={<FeedSkeleton />}>
-        <Feed searchParams={props.searchParams} />
-      </Suspense>
-    </main>
+      <main className="mx-auto grid w-full max-w-3xl gap-8 px-4 py-10">
+        <Suspense>
+          <FeaturedPosts />
+        </Suspense>
+        <h1 id="latest" className="scroll-mt-24 text-3xl font-semibold">
+          Stories
+        </h1>
+        <Suspense>
+          <Tabs searchParams={props.searchParams} />
+        </Suspense>
+        <Suspense fallback={<FeedSkeleton />}>
+          <Feed searchParams={props.searchParams} />
+        </Suspense>
+      </main>
+    </>
   );
 }

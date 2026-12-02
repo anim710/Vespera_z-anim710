@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import {
+  accountMenuItem,
   BASE_URL,
   createVerifiedUser,
   PASSWORD,
@@ -59,7 +60,7 @@ test("a writer signs up, publishes a post, and readers find it", async ({
 
   await verifyEmail(email);
   await signIn(page, email);
-  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Account" })).toBeVisible();
 
   const token = `e2etoken${Date.now()}`;
   const title = `Hello from Playwright ${token}`;
@@ -94,14 +95,17 @@ test("an admin bans a user, who then cannot sign in", async ({
   const admin = await createVerifiedUser(request, "boss", { admin: true });
 
   await signIn(page, admin.email);
-  await expect(page.getByRole("link", { name: "Admin" })).toBeVisible();
+  await expect(await accountMenuItem(page, "Admin")).toBeVisible();
+  await page.keyboard.press("Escape");
   await page.goto(`/admin?q=${encodeURIComponent(victim.email)}`);
   const row = page.getByRole("row").filter({ hasText: victim.email });
   await row.getByRole("button", { name: "Ban" }).click();
   await expect(row.getByRole("button", { name: "Unban" })).toBeVisible();
 
-  await page.getByRole("button", { name: "Sign out" }).click();
-  await expect(page.getByRole("link", { name: "Sign in" })).toBeVisible();
+  await (await accountMenuItem(page, "Sign out")).click();
+  await expect(
+    page.getByRole("banner").getByRole("link", { name: "Sign in" }),
+  ).toBeVisible();
   await signIn(page, victim.email);
   await expect(page.getByText("This account has been suspended")).toBeVisible();
 });
@@ -112,7 +116,7 @@ test("readers comment, reply, and deleting keeps the thread intact", async ({
 }) => {
   const writer = await createVerifiedUser(request, "commenter");
   await signIn(page, writer.email);
-  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Account" })).toBeVisible();
 
   await page.goto("/new");
   await page.getByLabel("Title").fill(`Discuss ${Date.now()}`);
@@ -157,7 +161,7 @@ test("readers react to a post and save it to their reading list", async ({
 }) => {
   const reader = await createVerifiedUser(request, "reactor");
   await signIn(page, reader.email);
-  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Account" })).toBeVisible();
 
   const title = `Likeable ${Date.now()}`;
   await page.goto("/new");
@@ -175,7 +179,7 @@ test("readers react to a post and save it to their reading list", async ({
 
   await page.getByRole("button", { name: "Save" }).click();
   await expect(page.getByRole("button", { name: "Saved" })).toBeVisible();
-  await page.getByRole("link", { name: "Reading list" }).click();
+  await (await accountMenuItem(page, "Reading list")).click();
   await expect(page.getByRole("link", { name: title })).toBeVisible();
 });
 
@@ -187,7 +191,7 @@ test("following a writer fills the Following feed", async ({
   const reader = await createVerifiedUser(request, "follower");
 
   await signIn(page, writer.email);
-  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Account" })).toBeVisible();
   const title = `Follow me ${Date.now()}`;
   await page.goto("/new");
   await page.getByLabel("Title").fill(title);
@@ -200,14 +204,14 @@ test("following a writer fills the Following feed", async ({
     .split("/")
     .slice(0, 2)
     .join("/");
-  await page.getByRole("button", { name: "Sign out" }).click();
+  await (await accountMenuItem(page, "Sign out")).click();
   // Post pages also show "Sign in" prompts for comments; check the header's.
   await expect(
     page.getByRole("banner").getByRole("link", { name: "Sign in" }),
   ).toBeVisible();
 
   await signIn(page, reader.email);
-  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Account" })).toBeVisible();
   await page.goto("/?tab=following");
   await expect(page.getByText("Nothing here yet")).toBeVisible();
 
@@ -229,7 +233,7 @@ test("an author restores an earlier version from the history", async ({
 }) => {
   const author = await createVerifiedUser(request, "historian");
   await signIn(page, author.email);
-  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Account" })).toBeVisible();
 
   await page.goto("/new");
   await page.getByLabel("Title").fill("Original title");
@@ -257,7 +261,7 @@ test("a scheduled post waits on the dashboard and stays off the feed", async ({
 }) => {
   const author = await createVerifiedUser(request, "scheduler");
   await signIn(page, author.email);
-  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Account" })).toBeVisible();
 
   const title = `Tomorrow's news ${Date.now()}`;
   const tomorrow = new Date(Date.now() + 86_400_000);
@@ -285,7 +289,7 @@ test("a scheduled post waits on the dashboard and stays off the feed", async ({
 test("posts in a series link to each other", async ({ page, request }) => {
   const author = await createVerifiedUser(request, "serialist");
   await signIn(page, author.email);
-  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Account" })).toBeVisible();
 
   const stamp = Date.now();
   for (const n of [1, 2]) {
@@ -311,7 +315,7 @@ test("authors see views, reactions and comments on their stats page", async ({
 }) => {
   const author = await createVerifiedUser(request, "statsfan");
   await signIn(page, author.email);
-  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Account" })).toBeVisible();
 
   const title = `Measured ${Date.now()}`;
   await page.goto("/new");
@@ -349,7 +353,7 @@ test("a reader reports a post and a moderator takes it down", async ({
   await sql`update users set role = 'moderator' where email = ${moderator.email}`;
 
   await signIn(page, writer.email);
-  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Account" })).toBeVisible();
   const title = `Cheap pills ${Date.now()}`;
   await page.goto("/new");
   await page.getByLabel("Title").fill(title);
@@ -360,7 +364,7 @@ test("a reader reports a post and a moderator takes it down", async ({
 
   await page.context().clearCookies();
   await signIn(page, reader.email);
-  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Account" })).toBeVisible();
   await page.goto(postUrl);
   await page.getByText("Report", { exact: true }).click();
   await page.getByLabel("Spam or advertising").check();
@@ -369,7 +373,7 @@ test("a reader reports a post and a moderator takes it down", async ({
 
   await page.context().clearCookies();
   await signIn(page, moderator.email);
-  await page.getByRole("link", { name: "Moderation" }).click();
+  await (await accountMenuItem(page, "Moderation")).click();
   const item = page.getByRole("listitem").filter({ hasText: title });
   await expect(item).toContainText("Spam");
   await item.getByRole("button", { name: "Remove post" }).click();
@@ -387,7 +391,7 @@ test("a comment lights up the writer's notification bell", async ({
   const reader = await createVerifiedUser(request, "ringer");
 
   await signIn(page, writer.email);
-  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Account" })).toBeVisible();
   const title = `Ring me ${Date.now()}`;
   await page.goto("/new");
   await page.getByLabel("Title").fill(title);
@@ -398,7 +402,7 @@ test("a comment lights up the writer's notification bell", async ({
 
   await page.context().clearCookies();
   await signIn(page, reader.email);
-  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Account" })).toBeVisible();
   await page.goto(postUrl);
   await page.getByLabel("Post comment").fill("Hi there");
   await page.getByRole("button", { name: "Post comment" }).click();

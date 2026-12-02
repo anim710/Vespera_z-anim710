@@ -4,7 +4,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { after } from "next/server";
 import { cache, Suspense } from "react";
+import { ReadingProgress } from "@/components/reading-progress";
 import { CommentSection } from "@/features/comments/components/comment-section";
+import { AuthorAvatar } from "@/features/posts/components/post-feed";
 import { EngagementBar } from "@/features/engagement/components/engagement-bar";
 import { ReportButton } from "@/features/reports/components/report-button";
 import { formatDate } from "@/lib/format";
@@ -82,7 +84,8 @@ async function PostView({ params }: Pick<Props, "params">) {
   };
 
   return (
-    <article className="grid gap-6">
+    <article className="grid gap-8">
+      <ReadingProgress />
       <script
         type="application/ld+json"
         // Titles are user-written: escape "<" so "</script>" can't break out.
@@ -100,10 +103,22 @@ async function PostView({ params }: Pick<Props, "params">) {
           className="aspect-[1200/630] w-full rounded-xl object-cover"
         />
       )}
-      <header className="grid gap-3">
-        <h1 className="text-4xl font-semibold tracking-tight">{post.title}</h1>
-        <p className="text-sm text-muted-foreground">
-          {post.author.name} · @{post.author.username}
+      <header className="grid gap-5">
+        <h1 className="text-4xl leading-[1.1] font-semibold sm:text-5xl">
+          {post.title}
+        </h1>
+        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
+          <AuthorAvatar
+            name={post.author.name}
+            image={post.author.image}
+            size={36}
+          />
+          <Link
+            href={`/${post.author.username}`}
+            className="font-medium text-foreground hover:underline"
+          >
+            {post.author.name}
+          </Link>
           {post.publishedAt && (
             <>
               {" · "}
@@ -121,7 +136,7 @@ async function PostView({ params }: Pick<Props, "params">) {
               <li key={tag}>
                 <Link
                   href={`/t/${tag}`}
-                  className="rounded-md bg-muted px-2 py-0.5 hover:underline"
+                  className="rounded-full bg-muted px-2.5 py-0.5 text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
                 >
                   #{tag}
                 </Link>
@@ -175,7 +190,7 @@ async function PostView({ params }: Pick<Props, "params">) {
 
 export default function PostPage(props: Props) {
   return (
-    <main className="mx-auto w-full max-w-3xl px-4 py-10">
+    <main className="mx-auto w-full max-w-3xl px-4 py-12">
       <Suspense fallback={<p className="text-muted-foreground">Loading…</p>}>
         <PostView params={props.params} />
       </Suspense>

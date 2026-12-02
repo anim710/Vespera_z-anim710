@@ -43,3 +43,9 @@ export async function signIn(page: Page, email: string, password = PASSWORD) {
   await page.getByLabel("Password").fill(password);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
 }
+
+/** Opens the header's account menu and returns one of its items. */
+export async function accountMenuItem(page: Page, name: string) {
+  await page.getByRole("button", { name: "Account" }).click();
+  return page.getByRole("menuitem", { name });
+}

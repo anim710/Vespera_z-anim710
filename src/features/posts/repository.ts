@@ -180,6 +180,7 @@ const feedColumns = {
   excerpt: posts.excerpt,
   readingMinutes: posts.readingMinutes,
   publishedAt: posts.publishedAt,
+  coverImageId: posts.coverImageId,
   author: { username: users.username, name: users.name, image: users.image },
 };
 
