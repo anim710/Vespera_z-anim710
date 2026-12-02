@@ -5,9 +5,11 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/auth-client";
+import type { SocialProviderId } from "../providers";
 import { Field, FormMessage } from "./field";
+import { SocialSignIn } from "./social-sign-in";
 
-export function SignInForm({ githubEnabled }: { githubEnabled: boolean }) {
+export function SignInForm({ providers }: { providers: SocialProviderId[] }) {
   const router = useRouter();
   const [error, setError] = useState<string>();
   const [unverifiedEmail, setUnverifiedEmail] = useState<string>();
@@ -74,17 +76,7 @@ export function SignInForm({ githubEnabled }: { githubEnabled: boolean }) {
           {pending ? "Signing in…" : "Sign in"}
         </Button>
       </form>
-      {githubEnabled && (
-        <Button
-          type="button"
-          variant="outline"
-          onClick={() =>
-            authClient.signIn.social({ provider: "github", callbackURL: "/" })
-          }
-        >
-          Continue with GitHub
-        </Button>
-      )}
+      <SocialSignIn providers={providers} />
       <div className="flex justify-between text-sm text-muted-foreground">
         <Link href="/forgot-password" className="underline">
           Forgot password?

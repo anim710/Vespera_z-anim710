@@ -57,14 +57,16 @@ In development, verification and password-reset emails are printed to the server
 4. **Redeploy**, then make yourself admin from your machine against the
    production database (copy `DATABASE_URL_UNPOOLED` from Vercel):
    `DATABASE_URL="…" npm run admin:grant -- you@example.com`
-5. **GitHub sign-in (optional):** create an OAuth app with callback
-   `https://<your-domain>/api/auth/callback/github` and add `GITHUB_CLIENT_ID` /
-   `GITHUB_CLIENT_SECRET`.
+5. **Social sign-in (optional):** GitHub, Google, LinkedIn, Facebook and X. For
+   each, create an OAuth app with callback
+   `https://<your-domain>/api/auth/callback/<id>` (`<id>` = `github`, `google`,
+   `linkedin`, `facebook`, or `twitter` for X) and add its `*_CLIENT_ID` /
+   `*_CLIENT_SECRET` (see `.env.example`). A button appears once both are set.
 
 Vercel's free Hobby plan is for non-commercial use; revisit if Vespara earns money.
 
 ## Status
 
-MVP features in place: accounts (email + GitHub), Markdown posts, feeds, tags,
+MVP features in place: accounts (email + social sign-in), Markdown posts, feeds, tags,
 search, SEO (sitemap, RSS, JSON-LD), settings (export, delete) and admin.
 Before launch: real email delivery (Resend), image uploads, shared rate limits.

@@ -2,6 +2,10 @@ import { z } from "zod";
 
 const INTEGRATIONS = [
   ["GitHub OAuth", ["GITHUB_CLIENT_ID", "GITHUB_CLIENT_SECRET"]],
+  ["Google OAuth", ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"]],
+  ["LinkedIn OAuth", ["LINKEDIN_CLIENT_ID", "LINKEDIN_CLIENT_SECRET"]],
+  ["Facebook OAuth", ["FACEBOOK_CLIENT_ID", "FACEBOOK_CLIENT_SECRET"]],
+  ["X OAuth", ["X_CLIENT_ID", "X_CLIENT_SECRET"]],
   [
     "Cloudinary",
     ["CLOUDINARY_CLOUD_NAME", "CLOUDINARY_API_KEY", "CLOUDINARY_API_SECRET"],
@@ -22,6 +26,14 @@ const envSchema = z
     BETTER_AUTH_URL: z.url(),
     GITHUB_CLIENT_ID: z.string().min(1).optional(),
     GITHUB_CLIENT_SECRET: z.string().min(1).optional(),
+    GOOGLE_CLIENT_ID: z.string().min(1).optional(),
+    GOOGLE_CLIENT_SECRET: z.string().min(1).optional(),
+    LINKEDIN_CLIENT_ID: z.string().min(1).optional(),
+    LINKEDIN_CLIENT_SECRET: z.string().min(1).optional(),
+    FACEBOOK_CLIENT_ID: z.string().min(1).optional(),
+    FACEBOOK_CLIENT_SECRET: z.string().min(1).optional(),
+    X_CLIENT_ID: z.string().min(1).optional(),
+    X_CLIENT_SECRET: z.string().min(1).optional(),
     // Opt-in for production builds without a real mailer (e2e tests, previews).
     EMAIL_TRANSPORT: z.enum(["console"]).optional(),
     CLOUDINARY_CLOUD_NAME: z.string().min(1).optional(),

@@ -15,21 +15,12 @@ import {
 import type { SendEmail } from "@/lib/email";
 import type { Env } from "@/lib/env";
 import { uuidv7 } from "@/lib/id";
+import { configuredSocialProviders } from "./providers";
 import { generateUsername } from "./username";
 
 type AuthDeps = { db: PostgresJsDatabase; env: Env; sendEmail: SendEmail };
 
 export function createAuth({ db, env, sendEmail }: AuthDeps) {
-  const github =
-    env.GITHUB_CLIENT_ID && env.GITHUB_CLIENT_SECRET
-      ? {
-          github: {
-            clientId: env.GITHUB_CLIENT_ID,
-            clientSecret: env.GITHUB_CLIENT_SECRET,
-          },
-        }
-      : {};
-
   return betterAuth({
     secret: env.BETTER_AUTH_SECRET,
     baseURL: env.BETTER_AUTH_URL,
@@ -92,7 +83,8 @@ export function createAuth({ db, env, sendEmail }: AuthDeps) {
           text: `Confirm your email address: ${url}`,
         }),
     },
-    socialProviders: github,
+    // Linking to an existing account needs a provider-verified email (Better Auth default).
+    socialProviders: configuredSocialProviders(env),
     account: { encryptOAuthTokens: true },
     user: {
       // input: false — only the server sets these, never the sign-up request.

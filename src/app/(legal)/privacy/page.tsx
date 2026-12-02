@@ -20,8 +20,9 @@ export default function PrivacyPage() {
         <li>
           <b>Your account:</b> email address, display name, username, and
           optional bio and website. Passwords are stored only as an Argon2id
-          hash, never in readable form. If you sign in with GitHub, we store the
-          link to your GitHub account (its tokens are encrypted).
+          hash, never in readable form. If you sign in with GitHub, Google,
+          LinkedIn, Facebook or X, we store the link to that account (its tokens
+          are encrypted).
         </li>
         <li>
           <b>What you write:</b> your posts (drafts and published) and their
