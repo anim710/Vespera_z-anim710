@@ -11,6 +11,7 @@ import {
   like,
   lte,
   ne,
+  notInArray,
   or,
   type SQL,
   sql,
@@ -317,6 +318,72 @@ export async function findCardStats(
   }
   for (const { postId } of savedRows) stats.get(postId)!.saved = true;
   return stats;
+}
+
+/** Tags on live posts published since `since`, most used first. */
+export async function listPopularTags(
+  db: Executor,
+  since: Date,
+  limit: number,
+) {
+  return db
+    .select({ name: tags.name, posts: count() })
+    .from(postTags)
+    .innerJoin(tags, eq(tags.id, postTags.tagId))
+    .innerJoin(posts, eq(posts.id, postTags.postId))
+    .where(and(isLive(), gte(posts.publishedAt, since)))
+    .groupBy(tags.id)
+    .orderBy(desc(count()), asc(tags.name))
+    .limit(limit);
+}
+
+/** Active writers with recent live posts, minus the viewer and whom they follow. */
+export async function listSuggestedAuthors(
+  db: Executor,
+  viewerId: string | undefined,
+  since: Date,
+  limit: number,
+) {
+  const conditions: SQL[] = [
+    isLive(),
+    gte(posts.publishedAt, since),
+    eq(users.status, "active"),
+  ];
+  if (viewerId) {
+    conditions.push(
+      ne(users.id, viewerId),
+      notInArray(
+        users.id,
+        db
+          .select({ id: follows.followeeId })
+          .from(follows)
+          .where(eq(follows.followerId, viewerId)),
+      ),
+    );
+  }
+  return db
+    .select({
+      username: users.username,
+      name: users.name,
+      image: users.image,
+      posts: count(),
+    })
+    .from(posts)
+    .innerJoin(users, eq(users.id, posts.authorId))
+    .where(and(...conditions))
+    .groupBy(users.id)
+    .orderBy(desc(count()), asc(users.username))
+    .limit(limit);
+}
+
+export async function listFollowedTagNames(db: Executor, userId: string) {
+  const rows = await db
+    .select({ name: tags.name })
+    .from(tagFollows)
+    .innerJoin(tags, eq(tags.id, tagFollows.tagId))
+    .where(eq(tagFollows.userId, userId))
+    .orderBy(asc(tags.name));
+  return rows.map((r) => r.name);
 }
 
 export async function findAuthor(db: Executor, username: string) {

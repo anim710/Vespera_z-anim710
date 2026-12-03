@@ -366,6 +366,31 @@ test("a post filed under a section shows on that section's page only", async ({
   );
 });
 
+test("the home page has browse and discover columns, and chips on phones", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/");
+  const browse = page.getByRole("navigation", { name: "Browse" });
+  await expect(browse.getByRole("link", { name: "Podcasts" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Trending this week" }),
+  ).toBeVisible();
+  await browse.getByRole("link", { name: "Tech Talks" }).click();
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Tech Talks" }),
+  ).toBeVisible();
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await expect(browse).toBeHidden();
+  await expect(
+    page
+      .getByRole("navigation", { name: "Sections" })
+      .getByRole("link", { name: "Videos" }),
+  ).toBeVisible();
+});
+
 test("authors see views, reactions and comments on their stats page", async ({
   page,
   request,

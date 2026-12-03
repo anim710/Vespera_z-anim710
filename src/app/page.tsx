@@ -7,6 +7,11 @@ import {
   PostFeed,
   singleParam,
 } from "@/features/posts/components/post-feed";
+import {
+  LeftSidebar,
+  RightSidebar,
+  SectionChips,
+} from "@/features/posts/components/home-sidebars";
 import { postService } from "@/lib/posts";
 import { getSessionUser } from "@/lib/session";
 
@@ -132,19 +137,37 @@ export default function Home(props: PageProps<"/">) {
       <Suspense>
         <Hero />
       </Suspense>
-      <main className="mx-auto grid w-full max-w-3xl gap-8 px-4 py-10">
-        <Suspense>
-          <FeaturedPosts />
-        </Suspense>
-        <h1 id="latest" className="scroll-mt-24 text-3xl font-semibold">
-          Stories
-        </h1>
-        <Suspense>
-          <Tabs searchParams={props.searchParams} />
-        </Suspense>
-        <Suspense fallback={<FeedSkeleton />}>
-          <Feed searchParams={props.searchParams} />
-        </Suspense>
+      {/* Phones: one column (sections as chips, discover panels after the feed). */}
+      <main className="mx-auto grid w-full max-w-6xl gap-8 px-4 py-10 lg:grid-cols-[12rem_minmax(0,1fr)_18rem]">
+        <div className="hidden lg:block">
+          <div className="sticky top-24">
+            <Suspense>
+              <LeftSidebar />
+            </Suspense>
+          </div>
+        </div>
+        <div className="grid min-w-0 content-start gap-8">
+          <SectionChips />
+          <Suspense>
+            <FeaturedPosts />
+          </Suspense>
+          <h1 id="latest" className="scroll-mt-24 text-3xl font-semibold">
+            Stories
+          </h1>
+          <Suspense>
+            <Tabs searchParams={props.searchParams} />
+          </Suspense>
+          <Suspense fallback={<FeedSkeleton />}>
+            <Feed searchParams={props.searchParams} />
+          </Suspense>
+        </div>
+        <div>
+          <div className="lg:sticky lg:top-24">
+            <Suspense>
+              <RightSidebar />
+            </Suspense>
+          </div>
+        </div>
       </main>
     </>
   );

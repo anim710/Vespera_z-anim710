@@ -1,6 +1,15 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { bookmarks, comments, posts, reactions, users } from "@/db/schema";
+import {
+  bookmarks,
+  comments,
+  follows,
+  posts,
+  reactions,
+  tagFollows,
+  tags,
+  users,
+} from "@/db/schema";
 import { startTestDatabase, type TestDatabase } from "@/test/db";
 import { createPostService } from "./service";
 
@@ -291,5 +300,83 @@ describe("card stats", () => {
     expect(asAnn.posts[0].saved).toBe(false);
     const anonymous = await service.listFeed({ section: "video" });
     expect(anonymous.posts[0].saved).toBe(false);
+  });
+});
+
+describe("discover (home sidebars)", () => {
+  it("ranks tags by recent live posts and never shows draft-only tags", async () => {
+    for (const title of ["T1", "T2"]) {
+      const post = await service.createDraft(bob.id, {
+        title,
+        contentMd: "x",
+        tags: ["sidebarhot"],
+      });
+      await service.publish(bob.id, post.id);
+    }
+    const once = await service.createDraft(bob.id, {
+      title: "T3",
+      contentMd: "x",
+      tags: ["sidebarwarm"],
+    });
+    await service.publish(bob.id, once.id);
+    await service.createDraft(bob.id, {
+      title: "Hidden",
+      contentMd: "x",
+      tags: ["sidebarsecret"],
+    });
+
+    const { popularTags } = await service.discover();
+    const names = popularTags.map((t) => t.name);
+    expect(names.indexOf("sidebarhot")).toBeLessThan(
+      names.indexOf("sidebarwarm"),
+    );
+    expect(names).toContain("sidebarwarm");
+    expect(names).not.toContain("sidebarsecret");
+  });
+
+  it("suggests active writers the viewer doesn't already follow", async () => {
+    const [carol, dave] = await Promise.all([
+      createUser("carol"),
+      createUser("dave"),
+    ]);
+    for (const author of [carol, dave]) {
+      const post = await service.createDraft(author.id, {
+        title: `By ${author.username}`,
+        contentMd: "x",
+      });
+      await service.publish(author.id, post.id);
+    }
+    await testDb.db
+      .insert(follows)
+      .values({ followerId: ann.id, followeeId: carol.id });
+    await testDb.db
+      .update(users)
+      .set({ status: "banned" })
+      .where(eq(users.id, dave.id));
+
+    const usernames = (await service.discover(ann.id)).suggestedAuthors.map(
+      (a) => a.username,
+    );
+    expect(usernames).not.toContain(ann.username);
+    expect(usernames).not.toContain(carol.username);
+    expect(usernames).not.toContain(dave.username);
+    expect(usernames).toContain(bob.username);
+  });
+
+  it("lists the viewer's followed tags and trending posts", async () => {
+    const [tag] = await testDb.db
+      .select({ id: tags.id })
+      .from(tags)
+      .where(eq(tags.name, "sidebarhot"));
+    await testDb.db
+      .insert(tagFollows)
+      .values({ userId: ann.id, tagId: tag.id });
+
+    const asAnn = await service.discover(ann.id);
+    expect(asAnn.followedTags).toEqual(["sidebarhot"]);
+    expect(asAnn.trending.length).toBeGreaterThan(0);
+    expect(asAnn.trending[0]).toHaveProperty("author.username");
+
+    expect((await service.discover()).followedTags).toEqual([]);
   });
 });

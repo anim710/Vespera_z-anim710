@@ -8,6 +8,9 @@ import {
   deleteOwnedPost,
   type Executor,
   findCardStats,
+  listFollowedTagNames,
+  listPopularTags,
+  listSuggestedAuthors,
   findAuthor,
   findOwnedPost,
   findOrCreateSeries,
@@ -47,6 +50,10 @@ const SEARCH_MAX_CHARS = 100;
 const SEARCH_POST_LIMIT = 20;
 const SEARCH_TAG_LIMIT = 10;
 const SEARCH_PEOPLE_LIMIT = 5;
+const DISCOVER_WINDOW_MS = 30 * 86_400_000;
+const SIDEBAR_TRENDING_LIMIT = 5;
+const SIDEBAR_TAG_LIMIT = 12;
+const SIDEBAR_AUTHOR_LIMIT = 4;
 const NO_STATS: CardStats = { reactionCount: 0, commentCount: 0, saved: false };
 
 export type FeedRequest = {
@@ -374,6 +381,20 @@ export function createPostService({
     async listTop(viewerId?: string) {
       const since = new Date(Date.now() - TOP_WINDOW_MS);
       return toCards(await listTop(db, since, TOP_LIMIT), viewerId);
+    },
+
+    /** Everything the home sidebars show, in one round of parallel queries. */
+    async discover(viewerId?: string) {
+      const now = Date.now();
+      const recent = new Date(now - DISCOVER_WINDOW_MS);
+      const [trending, popularTags, suggestedAuthors, followedTags] =
+        await Promise.all([
+          listTop(db, new Date(now - TOP_WINDOW_MS), SIDEBAR_TRENDING_LIMIT),
+          listPopularTags(db, recent, SIDEBAR_TAG_LIMIT),
+          listSuggestedAuthors(db, viewerId, recent, SIDEBAR_AUTHOR_LIMIT),
+          viewerId ? listFollowedTagNames(db, viewerId) : [],
+        ]);
+      return { trending, popularTags, suggestedAuthors, followedTags };
     },
 
     async listFeatured(viewerId?: string) {
