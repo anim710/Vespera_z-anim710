@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { EmptyState } from "@/features/posts/components/empty-state";
 import {
   FeedSkeleton,
   PostFeed,
@@ -44,7 +45,13 @@ async function TagFeed({ params, searchParams }: Props) {
         posts={posts}
         signedIn={Boolean(viewer)}
         nextHref={nextCursor ? `/t/${tag}?cursor=${nextCursor}` : null}
-        empty={`No posts tagged #${tag} yet.`}
+        empty={
+          <EmptyState
+            title={`No posts tagged #${tag} yet`}
+            primary={{ href: "/new", label: `Write about #${tag}` }}
+            secondary={{ href: "/", label: "Back to all stories" }}
+          />
+        }
       />
     </>
   );

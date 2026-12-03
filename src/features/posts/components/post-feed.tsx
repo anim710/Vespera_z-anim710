@@ -194,7 +194,12 @@ export function PostFeed({
   signedIn?: boolean;
 }) {
   if (posts.length === 0) {
-    return <p className="text-muted-foreground">{empty}</p>;
+    // Plain text keeps its old look; pages can pass a richer <EmptyState>.
+    return typeof empty === "string" ? (
+      <p className="text-muted-foreground">{empty}</p>
+    ) : (
+      empty
+    );
   }
   return (
     <div className="grid gap-4">

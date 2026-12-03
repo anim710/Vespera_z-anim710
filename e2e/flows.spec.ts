@@ -210,7 +210,9 @@ test("following a writer fills the Following feed", async ({
   await signIn(page, reader.email);
   await expect(page.getByRole("button", { name: "Account" })).toBeVisible();
   await page.goto("/?tab=following");
-  await expect(page.getByText("Nothing here yet")).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Follow topics and writers" }),
+  ).toBeVisible();
 
   await page.goto(profileUrl);
   await page.getByRole("button", { name: "Follow" }).click();
@@ -389,6 +391,41 @@ test("the home page has browse and discover columns, and chips on phones", async
       .getByRole("navigation", { name: "Sections" })
       .getByRole("link", { name: "Videos" }),
   ).toBeVisible();
+});
+
+test("new readers pick topics, and empty pages point to the editor", async ({
+  page,
+  request,
+}) => {
+  const reader = await createVerifiedUser(request, "newreader");
+  await signIn(page, reader.email);
+  await expect(page.getByRole("button", { name: "Account" })).toBeVisible();
+
+  // A published tagged post makes sure there is a popular tag to pick.
+  const tag = `topic${Date.now()}`;
+  await page.goto("/new");
+  await page.getByLabel("Title").fill(`Tagged ${tag}`);
+  await page.getByLabel(/^Tags/).fill(tag);
+  await page.getByLabel("Content (Markdown)").fill("Hello topics");
+  await page.getByRole("button", { name: "Publish" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(tag);
+
+  await page.goto("/");
+  const picker = page.getByRole("region", { name: "Pick topics you like" });
+  const chip = picker.getByRole("button").first();
+  await expect(chip).toHaveAttribute("aria-pressed", "false");
+  await chip.click();
+  await expect(picker.getByRole("button").first()).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+
+  await page.goto(`/t/never${Date.now()}`);
+  await page.getByRole("link", { name: /^Write about #/ }).click();
+  await expect(page.getByLabel("Section")).toHaveValue("article");
+
+  await page.goto("/new?section=video");
+  await expect(page.getByLabel("Section")).toHaveValue("video");
 });
 
 test("authors see views, reactions and comments on their stats page", async ({

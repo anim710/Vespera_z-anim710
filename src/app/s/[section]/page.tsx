@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { EmptyState } from "@/features/posts/components/empty-state";
 import {
   FeedSkeleton,
   PostFeed,
@@ -49,7 +50,18 @@ async function SectionFeed({
       posts={posts}
       signedIn={Boolean(viewer)}
       nextHref={nextCursor ? `/s/${section}?cursor=${nextCursor}` : null}
-      empty={`Nothing in ${SECTION_INFO[section].title} yet. Be the first to post here.`}
+      empty={
+        <EmptyState
+          title={`Nothing in ${SECTION_INFO[section].title} yet`}
+          primary={{
+            href: `/new?section=${section}`,
+            label: `Post in ${SECTION_INFO[section].title}`,
+          }}
+          secondary={{ href: "/", label: "Back to all stories" }}
+        >
+          Be the first to share something here.
+        </EmptyState>
+      }
     />
   );
 }

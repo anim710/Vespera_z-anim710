@@ -31,7 +31,14 @@ function FieldError({ messages }: { messages?: string[] }) {
   );
 }
 
-export function PostEditor({ post }: { post?: EditablePost }) {
+export function PostEditor({
+  post,
+  defaultSection = "article",
+}: {
+  post?: EditablePost;
+  /** For new posts only; an existing post keeps its own section. */
+  defaultSection?: PostSection;
+}) {
   // Controlled on purpose: React 19 resets uncontrolled fields after a form
   // action, which would snap the editor back to the originally loaded text.
   // Unique per instance: Next keeps the previous page mounted (hidden), so a
@@ -40,7 +47,9 @@ export function PostEditor({ post }: { post?: EditablePost }) {
   const [title, setTitle] = useState(post?.title ?? "");
   const [tags, setTags] = useState(post?.tags.join(", ") ?? "");
   const [seriesName, setSeriesName] = useState(post?.series ?? "");
-  const [section, setSection] = useState<string>(post?.section ?? "article");
+  const [section, setSection] = useState<string>(
+    post?.section ?? defaultSection,
+  );
   const [content, setContent] = useState(post?.contentMd ?? "");
   const [cover, setCover] = useState(post?.cover ?? null);
   const contentRef = useRef<HTMLTextAreaElement>(null);

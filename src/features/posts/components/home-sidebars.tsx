@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { connection } from "next/server";
 import { cache } from "react";
+import { engagementAction } from "@/features/engagement/actions";
 import { FollowButton } from "@/features/engagement/components/follow-button";
 import { postService } from "@/lib/posts";
 import { getSessionUser } from "@/lib/session";
@@ -36,6 +37,47 @@ export function SectionChips() {
         </Link>
       ))}
     </nav>
+  );
+}
+
+const PICKER_UNTIL = 3; // Hide the picker once someone follows this many topics.
+
+/** For signed-in readers who follow few topics: one-click follow chips. */
+export async function TopicPicker() {
+  const { user, data } = await loadSidebars();
+  const followed = new Set(data.followedTags);
+  if (!user || followed.size >= PICKER_UNTIL || data.popularTags.length === 0) {
+    return null;
+  }
+  return (
+    <section
+      aria-labelledby="topics-heading"
+      className="grid gap-3 rounded-2xl border bg-gradient-to-br from-primary/5 to-transparent p-5"
+    >
+      <div>
+        <h2 id="topics-heading" className="font-semibold">
+          Pick topics you like
+        </h2>
+        <p className="text-sm text-muted-foreground">
+          Follow a few to fill your Following feed.
+        </p>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        {data.popularTags.map(({ name }) => (
+          <form key={name} action={engagementAction}>
+            <input type="hidden" name="intent" value="follow-tag" />
+            <input type="hidden" name="target" value={name} />
+            <button
+              type="submit"
+              aria-pressed={followed.has(name)}
+              className="rounded-full border px-3 py-1 text-sm transition-colors hover:border-primary/50 aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground"
+            >
+              {followed.has(name) ? "✓ " : "+ "}#{name}
+            </button>
+          </form>
+        ))}
+      </div>
+    </section>
   );
 }
 

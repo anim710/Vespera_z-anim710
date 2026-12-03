@@ -11,7 +11,9 @@ import {
   LeftSidebar,
   RightSidebar,
   SectionChips,
+  TopicPicker,
 } from "@/features/posts/components/home-sidebars";
+import { EmptyState } from "@/features/posts/components/empty-state";
 import { postService } from "@/lib/posts";
 import { getSessionUser } from "@/lib/session";
 
@@ -39,7 +41,16 @@ async function Feed({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
       <PostFeed
         posts={await postService.listTop(user?.id)}
         nextHref={null}
-        empty="No posts this week yet."
+        empty={
+          <EmptyState
+            title="Nothing trending yet"
+            primary={{ href: "/", label: "See the latest" }}
+            secondary={{ href: "/new", label: "Write a post" }}
+          >
+            Top posts are ranked by reactions from the last 7 days. React to
+            posts you enjoy to help them rise.
+          </EmptyState>
+        }
         signedIn={Boolean(user)}
       />
     );
@@ -49,12 +60,13 @@ async function Feed({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
   if (tab === "following") {
     if (!user) {
       return (
-        <p className="text-muted-foreground">
-          <Link href="/sign-in" className="underline">
-            Sign in
-          </Link>{" "}
-          to see posts from people and tags you follow.
-        </p>
+        <EmptyState
+          title="Your personal feed"
+          primary={{ href: "/sign-in", label: "Sign in" }}
+          secondary={{ href: "/sign-up", label: "Create an account" }}
+        >
+          Sign in to see posts from the people and topics you follow.
+        </EmptyState>
       );
     }
     followedBy = user.id;
@@ -72,9 +84,25 @@ async function Feed({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
       signedIn={Boolean(user)}
       nextHref={nextCursor ? `${base}cursor=${nextCursor}` : null}
       empty={
-        tab === "following"
-          ? "Nothing here yet. Follow people or tags to fill this feed."
-          : "No posts yet. Be the first to write one!"
+        tab === "following" ? (
+          <EmptyState
+            title="Follow topics and writers"
+            primary={{ href: "/?tab=top", label: "See what's popular" }}
+            secondary={{ href: "/search", label: "Search" }}
+          >
+            Pick topics above, or follow writers from the sidebar, and their new
+            posts will show up here.
+          </EmptyState>
+        ) : (
+          <EmptyState
+            title="No stories yet"
+            primary={{ href: "/new", label: "Write the first post" }}
+            secondary={{ href: "/s/podcast", label: "Share a podcast" }}
+          >
+            Vespara is just getting started. Share an article, a video, a
+            podcast or today&apos;s news.
+          </EmptyState>
+        )
       }
     />
   );
@@ -154,6 +182,9 @@ export default function Home(props: PageProps<"/">) {
           <h1 id="latest" className="scroll-mt-24 text-3xl font-semibold">
             Stories
           </h1>
+          <Suspense>
+            <TopicPicker />
+          </Suspense>
           <Suspense>
             <Tabs searchParams={props.searchParams} />
           </Suspense>
