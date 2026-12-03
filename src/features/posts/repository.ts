@@ -7,6 +7,7 @@ import {
   gte,
   ilike,
   inArray,
+  isNull,
   like,
   lte,
   ne,
@@ -16,6 +17,8 @@ import {
 } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import {
+  bookmarks,
+  comments,
   follows,
   postRevisions,
   series,
@@ -262,6 +265,58 @@ export async function findTagNamesForPosts(
     byPost.set(postId, [...(byPost.get(postId) ?? []), name]);
   }
   return byPost;
+}
+
+export type CardStats = {
+  reactionCount: number;
+  commentCount: number;
+  saved: boolean;
+};
+
+/** Engagement for a whole page of cards: three queries, however many posts. */
+export async function findCardStats(
+  db: Executor,
+  postIds: string[],
+  viewerId?: string,
+): Promise<Map<string, CardStats>> {
+  const stats = new Map<string, CardStats>(
+    postIds.map((id) => [
+      id,
+      { reactionCount: 0, commentCount: 0, saved: false },
+    ]),
+  );
+  if (postIds.length === 0) return stats;
+  const [reactionRows, commentRows, savedRows] = await Promise.all([
+    db
+      .select({ postId: reactions.postId, total: count() })
+      .from(reactions)
+      .where(inArray(reactions.postId, postIds))
+      .groupBy(reactions.postId),
+    db
+      .select({ postId: comments.postId, total: count() })
+      .from(comments)
+      .where(and(inArray(comments.postId, postIds), isNull(comments.deletedAt)))
+      .groupBy(comments.postId),
+    viewerId
+      ? db
+          .select({ postId: bookmarks.postId })
+          .from(bookmarks)
+          .where(
+            and(
+              eq(bookmarks.userId, viewerId),
+              inArray(bookmarks.postId, postIds),
+            ),
+          )
+      : Promise.resolve([]),
+  ]);
+  for (const { postId, total } of reactionRows) {
+    stats.get(postId)!.reactionCount = total;
+  }
+  for (const { postId, total } of commentRows) {
+    stats.get(postId)!.commentCount = total;
+  }
+  for (const { postId } of savedRows) stats.get(postId)!.saved = true;
+  return stats;
 }
 
 export async function findAuthor(db: Executor, username: string) {

@@ -25,22 +25,23 @@ async function Feed({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
   const params = await searchParams;
   const tab = parseTab(singleParam(params.tab));
   const cursor = singleParam(params.cursor);
+  const user = await getSessionUser();
 
   if (tab === "top") {
     // "Top this week" reads the clock; mark it request-time for Next.
     await connection();
     return (
       <PostFeed
-        posts={await postService.listTop()}
+        posts={await postService.listTop(user?.id)}
         nextHref={null}
         empty="No posts this week yet."
+        signedIn={Boolean(user)}
       />
     );
   }
 
   let followedBy: string | undefined;
   if (tab === "following") {
-    const user = await getSessionUser();
     if (!user) {
       return (
         <p className="text-muted-foreground">
@@ -57,11 +58,13 @@ async function Feed({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
   const { posts, nextCursor } = await postService.listFeed({
     cursor,
     followedBy,
+    viewerId: user?.id,
   });
   const base = tab === "following" ? "/?tab=following&" : "/?";
   return (
     <PostFeed
       posts={posts}
+      signedIn={Boolean(user)}
       nextHref={nextCursor ? `${base}cursor=${nextCursor}` : null}
       empty={
         tab === "following"
@@ -94,7 +97,8 @@ async function Tabs({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
 }
 
 async function FeaturedPosts() {
-  const featured = await postService.listFeatured();
+  const user = await getSessionUser();
+  const featured = await postService.listFeatured(user?.id);
   if (featured.length === 0) return null;
   return (
     <section className="grid gap-4" aria-labelledby="featured-heading">
@@ -107,7 +111,12 @@ async function FeaturedPosts() {
         </span>{" "}
         Featured
       </h2>
-      <PostFeed posts={featured} nextHref={null} empty={null} />
+      <PostFeed
+        posts={featured}
+        nextHref={null}
+        empty={null}
+        signedIn={Boolean(user)}
+      />
     </section>
   );
 }

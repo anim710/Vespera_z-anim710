@@ -9,6 +9,7 @@ import {
 import { FollowButton } from "@/features/engagement/components/follow-button";
 import { normalizeTag } from "@/features/posts/schemas";
 import { postService } from "@/lib/posts";
+import { getSessionUser } from "@/lib/session";
 
 type Props = PageProps<"/t/[tag]">;
 
@@ -25,9 +26,11 @@ async function TagFeed({ params, searchParams }: Props) {
   const tag = normalizeTag((await params).tag);
   if (!tag) notFound();
   const { cursor } = await searchParams;
+  const viewer = await getSessionUser();
   const { posts, nextCursor } = await postService.listFeed({
     tag,
     cursor: singleParam(cursor),
+    viewerId: viewer?.id,
   });
   return (
     <>
@@ -39,6 +42,7 @@ async function TagFeed({ params, searchParams }: Props) {
       </div>
       <PostFeed
         posts={posts}
+        signedIn={Boolean(viewer)}
         nextHref={nextCursor ? `/t/${tag}?cursor=${nextCursor}` : null}
         empty={`No posts tagged #${tag} yet.`}
       />

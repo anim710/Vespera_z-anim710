@@ -13,6 +13,7 @@ import {
   SECTION_INFO,
 } from "@/features/posts/sections";
 import { postService } from "@/lib/posts";
+import { getSessionUser } from "@/lib/session";
 
 type Props = PageProps<"/s/[section]">;
 
@@ -37,13 +38,16 @@ async function SectionFeed({
   searchParams,
 }: { section: PostSection } & Pick<Props, "searchParams">) {
   const { cursor } = await searchParams;
+  const viewer = await getSessionUser();
   const { posts, nextCursor } = await postService.listFeed({
     section,
     cursor: singleParam(cursor),
+    viewerId: viewer?.id,
   });
   return (
     <PostFeed
       posts={posts}
+      signedIn={Boolean(viewer)}
       nextHref={nextCursor ? `/s/${section}?cursor=${nextCursor}` : null}
       empty={`Nothing in ${SECTION_INFO[section].title} yet. Be the first to post here.`}
     />

@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { posts, users } from "@/db/schema";
+import { bookmarks, comments, posts, reactions, users } from "@/db/schema";
 import { startTestDatabase, type TestDatabase } from "@/test/db";
 import { createPostService } from "./service";
 
@@ -245,5 +245,51 @@ describe("sections", () => {
     const { posts } = await service.listFeed({ section: "daily-news" });
     expect(posts.map((p) => p.title)).toEqual(["Section news"]);
     expect(posts[0].section).toBe("daily-news");
+  });
+});
+
+describe("card stats", () => {
+  it("counts reactions and live comments, and marks the viewer's saves", async () => {
+    const post = await service.createDraft(ann.id, {
+      title: "Popular",
+      contentMd: "x",
+      section: "video",
+    });
+    await service.publish(ann.id, post.id);
+    const db = testDb.db;
+    await db.insert(reactions).values([
+      { postId: post.id, userId: bob.id, type: "like" },
+      { postId: post.id, userId: bob.id, type: "fire" },
+      { postId: post.id, userId: ann.id, type: "like" },
+    ]);
+    await db.insert(comments).values([
+      { postId: post.id, authorId: bob.id, body: "Nice" },
+      {
+        postId: post.id,
+        authorId: bob.id,
+        body: "Gone",
+        deletedAt: new Date(),
+      },
+    ]);
+    await db.insert(bookmarks).values({ postId: post.id, userId: bob.id });
+
+    const asBob = await service.listFeed({
+      section: "video",
+      viewerId: bob.id,
+    });
+    expect(asBob.posts[0]).toMatchObject({
+      title: "Popular",
+      reactionCount: 3,
+      commentCount: 1,
+      saved: true,
+    });
+
+    const asAnn = await service.listFeed({
+      section: "video",
+      viewerId: ann.id,
+    });
+    expect(asAnn.posts[0].saved).toBe(false);
+    const anonymous = await service.listFeed({ section: "video" });
+    expect(anonymous.posts[0].saved).toBe(false);
   });
 });

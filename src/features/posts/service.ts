@@ -4,8 +4,10 @@ import { z } from "zod";
 import { decodeCursor, encodeCursor } from "./cursor";
 import { renderMarkdown } from "./markdown";
 import {
+  type CardStats,
   deleteOwnedPost,
   type Executor,
+  findCardStats,
   findAuthor,
   findOwnedPost,
   findOrCreateSeries,
@@ -45,6 +47,7 @@ const SEARCH_MAX_CHARS = 100;
 const SEARCH_POST_LIMIT = 20;
 const SEARCH_TAG_LIMIT = 10;
 const SEARCH_PEOPLE_LIMIT = 5;
+const NO_STATS: CardStats = { reactionCount: 0, commentCount: 0, saved: false };
 
 export type FeedRequest = {
   cursor?: string;
@@ -52,6 +55,8 @@ export type FeedRequest = {
   section?: PostSection;
   username?: string;
   followedBy?: string;
+  /** Signed-in reader: cards then show whether they saved each post. */
+  viewerId?: string;
   limit?: number;
 };
 import type { PostSection } from "./sections";
@@ -132,6 +137,24 @@ export function createPostService({
     cloudName && post.coverImageId
       ? imageUrl(cloudName, post.coverImageId, "cover")
       : null;
+
+  /** Feed rows -> cards: cover URL, tags and engagement, batched per page. */
+  async function toCards<T extends { id: string; coverImageId: string | null }>(
+    rows: T[],
+    viewerId?: string,
+  ) {
+    const ids = rows.map((p) => p.id);
+    const [tagsByPost, stats] = await Promise.all([
+      findTagNamesForPosts(db, ids),
+      findCardStats(db, ids, viewerId),
+    ]);
+    return rows.map((p) => ({
+      ...p,
+      coverUrl: coverUrl(p),
+      tags: tagsByPost.get(p.id) ?? [],
+      ...(stats.get(p.id) ?? NO_STATS),
+    }));
+  }
 
   async function seriesBox(seriesId: string, currentId: string) {
     const found = await findSeriesWithLiveParts(db, seriesId);
@@ -325,6 +348,7 @@ export function createPostService({
       section,
       username,
       followedBy,
+      viewerId,
       limit = FEED_PAGE_SIZE,
     }: FeedRequest) {
       // One extra row tells us whether another page exists, without a COUNT.
@@ -337,17 +361,9 @@ export function createPostService({
         followedBy,
       });
       const page = rows.slice(0, limit);
-      const tagsByPost = await findTagNamesForPosts(
-        db,
-        page.map((p) => p.id),
-      );
       const last = page.at(-1);
       return {
-        posts: page.map((p) => ({
-          ...p,
-          coverUrl: coverUrl(p),
-          tags: tagsByPost.get(p.id) ?? [],
-        })),
+        posts: await toCards(page, viewerId),
         nextCursor:
           rows.length > limit && last?.publishedAt
             ? encodeCursor({ publishedAt: last.publishedAt, id: last.id })
@@ -355,31 +371,13 @@ export function createPostService({
       };
     },
 
-    async listTop() {
+    async listTop(viewerId?: string) {
       const since = new Date(Date.now() - TOP_WINDOW_MS);
-      const rows = await listTop(db, since, TOP_LIMIT);
-      const tagsByPost = await findTagNamesForPosts(
-        db,
-        rows.map((p) => p.id),
-      );
-      return rows.map((p) => ({
-        ...p,
-        coverUrl: coverUrl(p),
-        tags: tagsByPost.get(p.id) ?? [],
-      }));
+      return toCards(await listTop(db, since, TOP_LIMIT), viewerId);
     },
 
-    async listFeatured() {
-      const rows = await listFeatured(db, FEATURED_LIMIT);
-      const tagsByPost = await findTagNamesForPosts(
-        db,
-        rows.map((p) => p.id),
-      );
-      return rows.map((p) => ({
-        ...p,
-        coverUrl: coverUrl(p),
-        tags: tagsByPost.get(p.id) ?? [],
-      }));
+    async listFeatured(viewerId?: string) {
+      return toCards(await listFeatured(db, FEATURED_LIMIT), viewerId);
     },
 
     getAuthor(username: string) {

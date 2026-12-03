@@ -10,6 +10,7 @@ import {
 import { FollowButton } from "@/features/engagement/components/follow-button";
 import { formatDate } from "@/lib/format";
 import { postService } from "@/lib/posts";
+import { getSessionUser } from "@/lib/session";
 
 type Props = PageProps<"/[username]">;
 
@@ -30,9 +31,11 @@ async function AuthorPage({ params, searchParams }: Props) {
   const author = await getAuthor(username);
   if (!author) notFound();
   const { cursor } = await searchParams;
+  const viewer = await getSessionUser();
   const { posts, nextCursor } = await postService.listFeed({
     username,
     cursor: singleParam(cursor),
+    viewerId: viewer?.id,
   });
   return (
     <>
@@ -62,6 +65,7 @@ async function AuthorPage({ params, searchParams }: Props) {
       </header>
       <PostFeed
         posts={posts}
+        signedIn={Boolean(viewer)}
         nextHref={nextCursor ? `/${username}?cursor=${nextCursor}` : null}
         empty={`${author.name} hasn't published anything yet.`}
       />

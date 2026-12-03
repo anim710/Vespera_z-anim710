@@ -342,6 +342,18 @@ test("a post filed under a section shows on that section's page only", async ({
   ).toBeVisible();
   await expect(page.getByRole("link", { name: title })).toBeVisible();
 
+  // The card shows its section, counts, and a Save button that works.
+  const card = page.getByRole("article").filter({ hasText: title });
+  await expect(
+    card.getByRole("link", { name: "Podcast", exact: true }),
+  ).toBeVisible();
+  await expect(card.getByLabel("0 reactions")).toBeVisible();
+  await expect(card.getByLabel("0 comments")).toBeVisible();
+  await card.getByRole("button", { name: "Save" }).click();
+  await expect(card.getByRole("button", { name: "Saved" })).toBeVisible();
+  await page.goto("/reading-list");
+  await expect(page.getByRole("link", { name: title })).toBeVisible();
+
   await page.goto("/s/video");
   await expect(page.getByRole("link", { name: title })).toHaveCount(0);
 
