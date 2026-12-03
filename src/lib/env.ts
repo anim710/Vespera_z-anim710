@@ -36,6 +36,8 @@ const envSchema = z
     X_CLIENT_SECRET: z.string().min(1).optional(),
     // Opt-in for production builds without a real mailer (e2e tests, previews).
     EMAIL_TRANSPORT: z.enum(["console"]).optional(),
+    // Switches off outside news headlines (e2e tests never reach real sites).
+    NEWS_FEEDS: z.enum(["off"]).optional(),
     CLOUDINARY_CLOUD_NAME: z.string().min(1).optional(),
     CLOUDINARY_API_KEY: z.string().min(1).optional(),
     CLOUDINARY_API_SECRET: z.string().min(1).optional(),

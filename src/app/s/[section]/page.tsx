@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { NewsHeadlines } from "@/features/news/components/news-headlines";
 import { EmptyState } from "@/features/posts/components/empty-state";
 import {
   FeedSkeleton,
@@ -78,6 +79,14 @@ export default async function SectionPage({ params, searchParams }: Props) {
         <h1 className="text-4xl font-semibold">{info.title}</h1>
         <p className="text-muted-foreground">{info.blurb}</p>
       </header>
+      {section === "daily-news" && (
+        <Suspense>
+          <NewsHeadlines
+            limit={12}
+            className="grid gap-3 rounded-2xl border bg-card p-4"
+          />
+        </Suspense>
+      )}
       <Suspense fallback={<FeedSkeleton />}>
         <SectionFeed section={section} searchParams={searchParams} />
       </Suspense>

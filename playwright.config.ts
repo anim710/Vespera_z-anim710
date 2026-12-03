@@ -28,6 +28,8 @@ export default defineConfig({
       // Tests never call Cloudflare; blank keys switch Turnstile off.
       NEXT_PUBLIC_TURNSTILE_SITE_KEY: "",
       TURNSTILE_SECRET_KEY: "",
+      // Tests never fetch real news feeds.
+      NEWS_FEEDS: "off",
     },
   },
 });

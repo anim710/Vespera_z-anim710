@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { connection } from "next/server";
-import { cache } from "react";
+import { cache, Suspense } from "react";
 import { engagementAction } from "@/features/engagement/actions";
 import { FollowButton } from "@/features/engagement/components/follow-button";
+import { NewsHeadlines } from "@/features/news/components/news-headlines";
 import { postService } from "@/lib/posts";
 import { getSessionUser } from "@/lib/session";
 import { POST_SECTIONS, SECTION_INFO } from "../sections";
@@ -163,6 +164,10 @@ export async function RightSidebar() {
           </ol>
         )}
       </section>
+
+      <Suspense>
+        <NewsHeadlines limit={6} className={panel} />
+      </Suspense>
 
       {popularTags.length > 0 && (
         <section className={panel} aria-labelledby="tags-heading">
