@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Turnstile, turnstileSiteKey } from "@/components/turnstile";
@@ -8,8 +9,8 @@ import { authClient } from "@/lib/auth-client";
 import { Field, FormMessage } from "./field";
 
 export function SignUpForm() {
+  const router = useRouter();
   const [error, setError] = useState<string>();
-  const [sentTo, setSentTo] = useState<string>();
   const [pending, setPending] = useState(false);
   const [captchaToken, setCaptchaToken] = useState<string | null>(null);
   // Tokens are single-use: remount the widget after each failed attempt.
@@ -35,16 +36,11 @@ export function SignUpForm() {
       setError(error.message ?? "Sign-up failed. Please try again.");
       setCaptchaToken(null);
       setAttempt((n) => n + 1);
-    } else setSentTo(email);
-  }
-
-  if (sentTo) {
-    return (
-      <FormMessage tone="success">
-        Check your inbox: we sent a verification link to <b>{sentTo}</b>. Open
-        it to finish creating your account.
-      </FormMessage>
-    );
+      return;
+    }
+    // Sign-up also signs in, so go straight to the site.
+    router.push("/");
+    router.refresh();
   }
 
   return (

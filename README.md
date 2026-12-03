@@ -50,7 +50,7 @@ In development, verification and password-reset emails are printed to the server
 3. **Environment variables** (_Settings → Environment Variables_, all environments):
    - `BETTER_AUTH_SECRET`: generate with
      `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`
-   - `EMAIL_TRANSPORT=console` — until Resend is set up; verification links then
+   - `EMAIL_TRANSPORT=console` — until Resend is set up; password-reset links then
      appear in Vercel's function logs instead of being emailed.
    - `BETTER_AUTH_URL` only once you add a custom domain; without it, previews and
      production use their Vercel URLs automatically.

@@ -7,7 +7,6 @@ import {
   signIn,
   sql,
   uniqueEmail,
-  verifyEmail,
 } from "./helpers";
 
 // Production builds enforce rate limits; every test starts with fresh counters.
@@ -56,10 +55,8 @@ test("a writer signs up, publishes a post, and readers find it", async ({
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill(PASSWORD);
   await page.getByRole("button", { name: "Create account" }).click();
-  await expect(page.getByText("Check your inbox")).toBeVisible();
-
-  await verifyEmail(email);
-  await signIn(page, email);
+  // No verification email for now: sign-up lands the writer on the site, signed in.
+  await expect(page).toHaveURL(`${BASE_URL}/`);
   await expect(page.getByRole("button", { name: "Account" })).toBeVisible();
 
   const token = `e2etoken${Date.now()}`;

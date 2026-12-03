@@ -14,13 +14,6 @@ let db: PostgresJsDatabase;
 let auth: ReturnType<typeof createAuth>;
 const outbox: EmailMessage[] = [];
 
-function lastLinkTo(email: string): URL {
-  const message = outbox.findLast((m) => m.to === email);
-  const link = message?.text.match(/https?:\/\/\S+/)?.[0];
-  if (!link) throw new Error(`no email with a link sent to ${email}`);
-  return new URL(link);
-}
-
 beforeAll(async () => {
   testDb = await startTestDatabase();
   db = testDb.db;
@@ -68,18 +61,11 @@ describe("email + password auth", () => {
     expect(account.password).toMatch(/^\$argon2id\$/);
   });
 
-  it("blocks sign-in until the email is verified, then allows it", async () => {
+  it("lets a new user sign in without a verification email", async () => {
     const credentials = { email: "ann@example.com", password: PASSWORD };
-    await expect(auth.api.signInEmail({ body: credentials })).rejects.toThrow(
-      /verif/i,
-    );
-
-    const token = lastLinkTo("ann@example.com").searchParams.get("token");
-    expect(token).toBeTruthy();
-    await auth.api.verifyEmail({ query: { token: token! } });
-
     const session = await auth.api.signInEmail({ body: credentials });
     expect(session.token).toBeTruthy();
+    expect(outbox).toEqual([]);
   });
 
   it("rejects a wrong password", async () => {

@@ -61,7 +61,9 @@ export function createAuth({ db, env, sendEmail }: AuthDeps) {
     },
     emailAndPassword: {
       enabled: true,
-      requireEmailVerification: true,
+      // shortcut: no real mailer yet, so new users sign in straight away; turn
+      // back on (and sendOnSignUp) once Resend is set up.
+      requireEmailVerification: false,
       password: {
         hash: (password) => hash(password),
         verify: ({ hash: stored, password }) => verify(stored, password),
@@ -74,7 +76,7 @@ export function createAuth({ db, env, sendEmail }: AuthDeps) {
         }),
     },
     emailVerification: {
-      sendOnSignUp: true,
+      sendOnSignUp: false,
       autoSignInAfterVerification: true,
       sendVerificationEmail: ({ user, url }) =>
         sendEmail({
