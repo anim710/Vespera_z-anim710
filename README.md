@@ -19,7 +19,8 @@ npm run db:seed                # optional: demo authors + 25 posts (localhost on
 npm run dev                    # http://localhost:3000, health at /api/health
 ```
 
-In development, verification and password-reset emails are printed to the server console.
+New accounts can sign in right away: email verification is off until a real
+mailer (Resend) is set up. Password-reset emails are printed to the server console.
 
 ## Scripts
 
