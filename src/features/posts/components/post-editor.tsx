@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { type EditorState, previewMarkdown, submitPost } from "../actions";
 import { MAX_TAGS } from "../schemas";
+import { POST_SECTIONS, type PostSection, SECTION_INFO } from "../sections";
 import { ImageUploadButton } from "./image-upload-button";
 
 export type EditablePost = {
@@ -15,6 +16,7 @@ export type EditablePost = {
   title: string;
   contentMd: string;
   series: string;
+  section: PostSection;
   cover: { id: string; url: string } | null;
   tags: string[];
   status: "draft" | "published" | "archived";
@@ -38,6 +40,7 @@ export function PostEditor({ post }: { post?: EditablePost }) {
   const [title, setTitle] = useState(post?.title ?? "");
   const [tags, setTags] = useState(post?.tags.join(", ") ?? "");
   const [seriesName, setSeriesName] = useState(post?.series ?? "");
+  const [section, setSection] = useState<string>(post?.section ?? "article");
   const [content, setContent] = useState(post?.contentMd ?? "");
   const [cover, setCover] = useState(post?.cover ?? null);
   const contentRef = useRef<HTMLTextAreaElement>(null);
@@ -114,6 +117,24 @@ export function PostEditor({ post }: { post?: EditablePost }) {
           )}
         </div>
         <FieldError messages={state.fieldErrors?.coverImageId} />
+      </div>
+
+      <div className="grid gap-1.5">
+        <Label htmlFor={`${uid}-section`}>Section</Label>
+        <select
+          id={`${uid}-section`}
+          name="section"
+          value={section}
+          onChange={(e) => setSection(e.target.value)}
+          className="h-8 w-full rounded-lg border border-input bg-transparent px-2.5 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm dark:bg-input/30"
+        >
+          {POST_SECTIONS.map((id) => (
+            <option key={id} value={id}>
+              {SECTION_INFO[id].label}
+            </option>
+          ))}
+        </select>
+        <FieldError messages={state.fieldErrors?.section} />
       </div>
 
       <div className="grid gap-1.5">

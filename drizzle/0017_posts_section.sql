@@ -1,0 +1,3 @@
+ALTER TABLE "posts" ADD COLUMN "section" text DEFAULT 'article' NOT NULL;--> statement-breakpoint
+CREATE INDEX "posts_section_feed_idx" ON "posts" USING btree ("section","status","published_at" DESC NULLS LAST,"id" DESC NULLS LAST);--> statement-breakpoint
+ALTER TABLE "posts" ADD CONSTRAINT "posts_section_valid" CHECK ("posts"."section" in ('article', 'podcast', 'tech-talk', 'current-affairs', 'daily-news', 'video'));

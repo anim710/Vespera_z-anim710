@@ -190,3 +190,60 @@ describe("search privacy", () => {
     expect((await service.search("secret")).tags).toEqual([]);
   });
 });
+
+describe("sections", () => {
+  it("files new posts under Article unless another section is picked", async () => {
+    const plain = await service.createDraft(ann.id, {
+      title: "Plain",
+      contentMd: "x",
+    });
+    const show = await service.createDraft(ann.id, {
+      title: "Show",
+      contentMd: "x",
+      section: "podcast",
+    });
+    expect(plain.section).toBe("article");
+    expect(show.section).toBe("podcast");
+  });
+
+  it("rejects a section that doesn't exist", async () => {
+    await expect(
+      service.createDraft(ann.id, {
+        title: "Bad",
+        contentMd: "x",
+        section: "gossip",
+      }),
+    ).rejects.toMatchObject({ code: "INVALID" });
+  });
+
+  it("keeps the section when an edit doesn't mention it", async () => {
+    const post = await service.createDraft(ann.id, {
+      title: "Talk",
+      contentMd: "x",
+      section: "tech-talk",
+    });
+    const edited = await service.update(ann.id, post.id, {
+      title: "Talk, edited",
+      contentMd: "y",
+    });
+    expect(edited.section).toBe("tech-talk");
+  });
+
+  it("lists only live posts from the requested section", async () => {
+    const news = await service.createDraft(bob.id, {
+      title: "Section news",
+      contentMd: "x",
+      section: "daily-news",
+    });
+    await service.publish(bob.id, news.id);
+    await service.createDraft(bob.id, {
+      title: "Unpublished news",
+      contentMd: "x",
+      section: "daily-news",
+    });
+
+    const { posts } = await service.listFeed({ section: "daily-news" });
+    expect(posts.map((p) => p.title)).toEqual(["Section news"]);
+    expect(posts[0].section).toBe("daily-news");
+  });
+});

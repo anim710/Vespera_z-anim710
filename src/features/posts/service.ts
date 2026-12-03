@@ -49,10 +49,12 @@ const SEARCH_PEOPLE_LIMIT = 5;
 export type FeedRequest = {
   cursor?: string;
   tag?: string;
+  section?: PostSection;
   username?: string;
   followedBy?: string;
   limit?: number;
 };
+import type { PostSection } from "./sections";
 import { generatePostSlug } from "./slug";
 
 export type PostErrorCode = "NOT_FOUND" | "INVALID";
@@ -98,6 +100,7 @@ async function renderFields(input: PostInput, cloudName?: string) {
     contentHtml: html,
     excerpt,
     readingMinutes,
+    ...(input.section ? { section: input.section } : {}),
   };
 }
 
@@ -319,6 +322,7 @@ export function createPostService({
     async listFeed({
       cursor,
       tag,
+      section,
       username,
       followedBy,
       limit = FEED_PAGE_SIZE,
@@ -327,6 +331,7 @@ export function createPostService({
       const rows = await listPublished(db, {
         cursor: cursor ? decodeCursor(cursor) : null,
         limit: limit + 1,
+        section,
         tag: tag === undefined ? undefined : normalizeTag(tag) || "-",
         username,
         followedBy,

@@ -306,6 +306,42 @@ test("posts in a series link to each other", async ({ page, request }) => {
   await expect(page.getByRole("heading", { level: 1 })).toContainText("part 1");
 });
 
+test("a post filed under a section shows on that section's page only", async ({
+  page,
+  request,
+}) => {
+  const author = await createVerifiedUser(request, "podcaster");
+  await signIn(page, author.email);
+  await expect(page.getByRole("button", { name: "Account" })).toBeVisible();
+
+  const title = `Episode one ${Date.now()}`;
+  await page.goto("/new");
+  await page.getByLabel("Title").fill(title);
+  await page.getByLabel("Section").selectOption({ label: "Podcast" });
+  await page.getByLabel("Content (Markdown)").fill("Show notes");
+  await page.getByRole("button", { name: "Publish" }).click();
+  await expect(
+    page.getByRole("heading", { level: 1, name: title }),
+  ).toBeVisible();
+
+  await page.goto("/s/podcast");
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Podcasts" }),
+  ).toBeVisible();
+  await expect(page.getByRole("link", { name: title })).toBeVisible();
+
+  await page.goto("/s/video");
+  await expect(page.getByRole("link", { name: title })).toHaveCount(0);
+
+  // Streamed pages start with 200, so check the not-found page and its noindex.
+  await page.goto("/s/gossip");
+  await expect(page.getByText("This page could not be found")).toBeVisible();
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute(
+    "content",
+    /noindex/,
+  );
+});
+
 test("authors see views, reactions and comments on their stats page", async ({
   page,
   request,

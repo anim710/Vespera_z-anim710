@@ -28,6 +28,7 @@ import {
 } from "@/db/schema";
 import { escapeLike } from "@/lib/like";
 import type { FeedCursor } from "./cursor";
+import type { PostSection } from "./sections";
 
 /**
  * Publicly visible right now: published, and not scheduled for later.
@@ -167,6 +168,7 @@ export type FeedQuery = {
   cursor: FeedCursor | null;
   limit: number;
   tag?: string;
+  section?: PostSection;
   username?: string;
   /** Only posts by people, or with tags, this user follows. */
   followedBy?: string;
@@ -181,15 +183,17 @@ const feedColumns = {
   readingMinutes: posts.readingMinutes,
   publishedAt: posts.publishedAt,
   coverImageId: posts.coverImageId,
+  section: posts.section,
   author: { username: users.username, name: users.name, image: users.image },
 };
 
 /** Published posts, newest first; served by posts_feed_idx. */
 export async function listPublished(
   db: Executor,
-  { cursor, limit, tag, username, followedBy }: FeedQuery,
+  { cursor, limit, tag, section, username, followedBy }: FeedQuery,
 ) {
   const conditions: SQL[] = [isLive()];
+  if (section) conditions.push(eq(posts.section, section));
   if (cursor) {
     // Row comparison = "strictly after the last post of the previous page".
     // Raw sql params carry no type, so cast explicitly (a bare Date won't serialize).

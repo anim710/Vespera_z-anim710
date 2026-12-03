@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { POST_SECTIONS } from "./sections";
 
 export const MAX_TAGS = 4;
 
@@ -12,6 +13,8 @@ function normalizeTags(raw: string[]): string[] {
 }
 
 export const postInputSchema = z.strictObject({
+  // Absent leaves the section as is; new posts default to "article" in the DB.
+  section: z.enum(POST_SECTIONS, "Pick a section").optional(),
   // Series name: "" removes the post from its series; absent leaves it as is.
   series: z
     .string()

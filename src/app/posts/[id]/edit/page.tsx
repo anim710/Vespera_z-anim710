@@ -21,7 +21,15 @@ async function EditPost({
     throw error;
   });
   // Only what the editor needs reaches the browser (not search_vector, HTML, …).
-  const { id: postId, title, contentMd, tags, status, seriesTitle } = post;
+  const {
+    id: postId,
+    title,
+    contentMd,
+    tags,
+    status,
+    seriesTitle,
+    section,
+  } = post;
   const cover =
     post.coverImageId && post.coverUrl
       ? { id: post.coverImageId, url: post.coverUrl }
@@ -37,6 +45,7 @@ async function EditPost({
           tags,
           status,
           series: seriesTitle,
+          section,
           cover,
         }}
       />

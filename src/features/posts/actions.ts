@@ -43,6 +43,8 @@ function readForm(formData: FormData) {
       tags: field("tags").split(","),
       series: field("series"),
       coverImageId: field("coverImageId"),
+      // Missing (e.g. an older open editor): leave the section unchanged.
+      section: field("section") || undefined,
     },
   };
 }

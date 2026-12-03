@@ -15,6 +15,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
+import { POST_SECTIONS } from "../features/posts/sections";
 import { uuidv7 } from "../lib/id"; // relative: drizzle-kit doesn't resolve "@/"
 
 // Field keys follow Better Auth's core schema; column names are snake_case.
@@ -145,6 +146,9 @@ export const posts = pgTable(
     excerpt: text("excerpt").notNull().default(""),
     readingMinutes: integer("reading_minutes").notNull().default(0),
     status: text("status", { enum: POST_STATUSES }).notNull().default("draft"),
+    section: text("section", { enum: POST_SECTIONS })
+      .notNull()
+      .default("article"),
     publishedAt: timestamp("published_at", { withTimezone: true }),
     // Set by an admin to pin the post to the home page; null = not featured.
     featuredAt: timestamp("featured_at", { withTimezone: true }),
@@ -165,6 +169,13 @@ export const posts = pgTable(
     // Feed: newest published first, cursor-paginated on (published_at, id).
     index("posts_feed_idx").on(t.status, t.publishedAt.desc(), t.id.desc()),
     index("posts_author_idx").on(t.authorId, t.createdAt.desc()),
+    // Section pages: same order as the feed, within one section.
+    index("posts_section_feed_idx").on(
+      t.section,
+      t.status,
+      t.publishedAt.desc(),
+      t.id.desc(),
+    ),
     check("posts_title_length", sql`char_length(${t.title}) between 1 and 150`),
     check(
       "posts_slug_format",
@@ -173,6 +184,10 @@ export const posts = pgTable(
     check(
       "posts_status_valid",
       sql`${t.status} in ('draft', 'published', 'archived')`,
+    ),
+    check(
+      "posts_section_valid",
+      sql`${t.section} in ('article', 'podcast', 'tech-talk', 'current-affairs', 'daily-news', 'video')`,
     ),
     check(
       "posts_published_has_date",
