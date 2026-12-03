@@ -318,11 +318,23 @@ test("a post filed under a section shows on that section's page only", async ({
   await page.goto("/new");
   await page.getByLabel("Title").fill(title);
   await page.getByLabel("Section").selectOption({ label: "Podcast" });
-  await page.getByLabel("Content (Markdown)").fill("Show notes");
+  await page
+    .getByLabel("Content (Markdown)")
+    .fill(
+      "Show notes\n\nhttps://open.spotify.com/episode/4rOoJ6Egrf8K2IrywzwOMk",
+    );
+  // Tests never reach real outside services: the player itself isn't loaded.
+  await page.route("https://open.spotify.com/**", (route) => route.abort());
   await page.getByRole("button", { name: "Publish" }).click();
   await expect(
     page.getByRole("heading", { level: 1, name: title }),
   ).toBeVisible();
+  await expect(
+    page.locator(".post-content iframe[title='Spotify player']"),
+  ).toHaveAttribute(
+    "src",
+    "https://open.spotify.com/embed/episode/4rOoJ6Egrf8K2IrywzwOMk",
+  );
 
   await page.goto("/s/podcast");
   await expect(

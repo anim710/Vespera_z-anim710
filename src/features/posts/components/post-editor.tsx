@@ -219,6 +219,10 @@ export function PostEditor({ post }: { post?: EditablePost }) {
             )}
           </div>
         )}
+        <p className="text-xs text-muted-foreground">
+          Paste a YouTube, Vimeo, Spotify or SoundCloud link on its own line to
+          show a player.
+        </p>
         <FieldError messages={state.fieldErrors?.contentMd} />
       </div>
 

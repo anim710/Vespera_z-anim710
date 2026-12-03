@@ -1,4 +1,4 @@
-import type { Nodes, Root as HastRoot } from "hast";
+import type { Element, Nodes, Root as HastRoot } from "hast";
 import type { Nodes as MdastNodes } from "mdast";
 import rehypeSanitize from "rehype-sanitize";
 import rehypeStringify from "rehype-stringify";
@@ -6,6 +6,7 @@ import remarkGfm from "remark-gfm";
 import remarkParse from "remark-parse";
 import remarkRehype from "remark-rehype";
 import { unified } from "unified";
+import { type Embed, toEmbed } from "./embeds";
 
 const WORDS_PER_MINUTE = 200;
 const EXCERPT_MAX_CHARS = 200;
@@ -55,6 +56,71 @@ function rehypeOwnImages(prefix: string | undefined) {
   return (tree: HastRoot) => keepOwnImages(tree, prefix);
 }
 
+/** A paragraph that is just a bare link (e.g. a pasted URL on its own line). */
+function loneLinkHref(node: Nodes): string | undefined {
+  if (node.type !== "element" || node.tagName !== "p") return undefined;
+  const children = node.children.filter(
+    (c) => !(c.type === "text" && !c.value.trim()),
+  );
+  const [link] = children;
+  if (
+    children.length !== 1 ||
+    link.type !== "element" ||
+    link.tagName !== "a"
+  ) {
+    return undefined;
+  }
+  const href = link.properties.href;
+  const text = link.children
+    .map((c) => (c.type === "text" ? c.value : ""))
+    .join("");
+  return typeof href === "string" && href === text ? href : undefined;
+}
+
+function embedElement(embed: Embed): Element {
+  return {
+    type: "element",
+    tagName: "div",
+    properties: { className: ["embed", `embed-${embed.kind}`] },
+    children: [
+      {
+        type: "element",
+        tagName: "iframe",
+        properties: {
+          src: embed.src,
+          title: embed.title,
+          loading: "lazy",
+          allow: "encrypted-media; picture-in-picture; fullscreen",
+          allowFullScreen: true,
+          referrerPolicy: "strict-origin-when-cross-origin",
+          sandbox: [
+            "allow-scripts",
+            "allow-same-origin",
+            "allow-presentation",
+            "allow-popups",
+          ],
+        },
+        children: [],
+      },
+    ],
+  };
+}
+
+function addEmbeds(node: Nodes): void {
+  if (!("children" in node)) return;
+  node.children = node.children.map((child) => {
+    const href = loneLinkHref(child);
+    const embed = href ? toEmbed(href) : null;
+    return embed ? embedElement(embed) : child;
+  });
+  node.children.forEach(addEmbeds);
+}
+
+/** Runs after sanitizing, so the only iframes are the players built here. */
+function rehypeEmbeds() {
+  return (tree: HastRoot) => addEmbeds(tree);
+}
+
 // Raw HTML in Markdown is dropped by remark-rehype (no allowDangerousHtml);
 // rehype-sanitize (GitHub's allow-list) is the second line of defence.
 function buildProcessor(imageUrlPrefix: string | undefined) {
@@ -63,6 +129,7 @@ function buildProcessor(imageUrlPrefix: string | undefined) {
     .use(remarkGfm)
     .use(remarkRehype)
     .use(rehypeSanitize)
+    .use(rehypeEmbeds)
     .use(rehypeUgcLinks)
     .use(rehypeOwnImages, imageUrlPrefix)
     .use(rehypeStringify);

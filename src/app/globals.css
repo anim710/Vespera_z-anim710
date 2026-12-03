@@ -173,6 +173,15 @@
   .post-content img {
     @apply h-auto max-w-full rounded-lg;
   }
+  .post-content .embed iframe {
+    @apply block w-full rounded-xl border-0 bg-muted;
+  }
+  .post-content .embed-video iframe {
+    @apply aspect-video;
+  }
+  .post-content .embed-audio iframe {
+    @apply h-[166px];
+  }
   .post-content pre {
     @apply overflow-x-auto rounded-xl border bg-muted p-4 font-mono text-sm leading-6;
   }
